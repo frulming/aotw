@@ -1,0 +1,27 @@
+name: Add an album
+description: Add a new album to the list. It's saved to albums.csv automatically.
+title: "[Album] "
+labels: ["add-album"]
+body:
+  - type: input
+    id: artist
+    attributes:
+      label: Artist
+      placeholder: e.g. La Dispute
+    validations:
+      required: true
+  - type: input
+    id: album
+    attributes:
+      label: Album Name
+      placeholder: e.g. Wildlife
+    validations:
+      required: true
+  - type: input
+    id: member
+    attributes:
+      label: Band Member
+      description: Who suggested it. Existing names — Ben, Justin, Chad, Alex, Anjel, Nick — or type a new name to add someone.
+      placeholder: e.g. Alex
+    validations:
+      required: true

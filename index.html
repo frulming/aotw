@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Album of the Week</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --surface: #ffffff; --border: #e4e4e0;
+    --text: #191919; --text-2: #666666; --grid: #ececec;
+    --bar: #257de0; --bar-hover: #1b64be; --accent: #257de0;
+    --row-hover: #f3f7fd; --input: #ffffff; --btn: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111111; --surface: #191919; --border: #2c2c2c;
+      --text: #efefef; --text-2: #9c9c9c; --grid: #2a2a2a;
+      --bar: #338ced; --bar-hover: #6aabf1; --accent: #519ced;
+      --row-hover: #1f2733; --input: #222222; --btn: #2370cd;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
+  .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .tile .label { color: var(--text-2); font-size: 13px; }
+  .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .tile .note { color: var(--text-2); font-size: 13px; }
+
+  /* Bar chart */
+  .chart { margin-top: 14px; position: relative; }
+  .bar-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; padding: 5px 0; cursor: pointer; border-radius: 6px; }
+  .bar-row .name { text-align: right; font-size: 14px; }
+  .bar-track { position: relative; height: 26px; display: flex; align-items: center; }
+  .bar { height: 22px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; transition: background .12s; }
+  .bar-row:hover .bar, .bar-row.active .bar { background: var(--bar-hover); }
+  .bar-row.dim .bar { opacity: .35; }
+  .bar-val { margin-left: 8px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar-row.active .name { font-weight: 650; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); font-size: 13px;
+    padding: 6px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 5; }
+  .hint { color: var(--text-2); font-size: 13px; margin-top: 10px; }
+
+  /* Form */
+  form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
+  label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
+  input, select { width: 100%; font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button, .btn { font: inherit; font-weight: 600; background: var(--btn); color: #fff; border: 0; border-radius: 8px;
+    padding: 9px 16px; cursor: pointer; text-decoration: none; white-space: nowrap; display: inline-block; }
+  button:hover, .btn:hover { filter: brightness(1.08); }
+  .form-note { color: var(--text-2); font-size: 13px; margin-top: 10px; }
+
+  /* Table */
+  .table-tools { display: flex; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+  .table-tools input { flex: 1 1 240px; }
+  .table-tools select { flex: 0 0 180px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none; white-space: nowrap; }
+  th .arrow { opacity: .6; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.num { color: var(--text-2); font-variant-numeric: tabular-nums; width: 44px; }
+  tbody tr:hover { background: var(--row-hover); }
+  .count { color: var(--text-2); font-size: 13px; }
+  .error { color: #dc3c3d; }
+  @media (max-width: 720px) {
+    form { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 70px 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Album of the Week</h1>
+      <p class="sub">Every album the band has passed around, and who brought it.</p>
+    </div>
+    <a class="btn" id="add-jump" href="#add">+ Add album</a>
+  </header>
+
+  <section class="tiles" aria-label="Summary">
+    <div class="tile"><div class="label">Albums</div><div class="value" id="t-total">–</div></div>
+    <div class="tile"><div class="label">Band members</div><div class="value" id="t-members">–</div></div>
+    <div class="tile"><div class="label">Most picks</div><div class="value" id="t-top">–</div><div class="note" id="t-top-note"></div></div>
+  </section>
+
+  <section class="card" aria-labelledby="chart-title">
+    <h2 id="chart-title">Albums per band member</h2>
+    <div class="chart" id="chart" role="list"></div>
+    <div class="tooltip" id="tooltip" role="tooltip"></div>
+    <p class="hint">Click a bar to filter the album list to that person.</p>
+  </section>
+
+  <section class="card" id="add" aria-labelledby="add-title">
+    <h2 id="add-title">Add an album</h2>
+    <form id="add-form">
+      <div><label for="f-artist">Artist</label><input id="f-artist" required autocomplete="off"></div>
+      <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
+      <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a new name"><datalist id="members"></datalist></div>
+      <button type="submit">Add</button>
+    </form>
+    <p class="form-note" id="form-note">This opens a pre-filled GitHub issue. Press <b>Create</b> there and the album is saved to the list within a minute or so — then refresh this page.</p>
+  </section>
+
+  <section class="card" aria-labelledby="list-title">
+    <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
+    <div class="table-tools">
+      <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
+      <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-key="#">#<span class="arrow"></span></th>
+        <th data-key="Artist">Artist <span class="arrow"></span></th>
+        <th data-key="Album Name">Album <span class="arrow"></span></th>
+        <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+// If you rename the repo or use a custom domain, set this to "owner/repo".
+// Otherwise it's worked out from the GitHub Pages address automatically.
+const REPO_OVERRIDE = "";
+
+function detectRepo() {
+  if (REPO_OVERRIDE) return REPO_OVERRIDE;
+  const host = location.hostname;
+  if (host.endsWith(".github.io")) {
+    const owner = host.replace(".github.io", "");
+    const repo = location.pathname.split("/").filter(Boolean)[0] || host;
+    return owner + "/" + repo;
+  }
+  return "";
+}
+const REPO = detectRepo();
+
+// Small CSV parser that handles quoted fields with commas and "" escapes.
+function parseCSV(text) {
+  const rows = []; let row = [], field = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = "";
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  const head = rows.shift().map(h => h.trim());
+  return rows.filter(r => r.some(v => v.trim() !== ""))
+    .map((r, i) => Object.fromEntries([["#", i + 1], ...head.map((h, j) => [h, (r[j] || "").trim()])]));
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let albums = [], sortKey = "#", sortDir = 1;
+const $ = id => document.getElementById(id);
+
+function counts() {
+  const m = new Map();
+  albums.forEach(a => m.set(a["Band Member"], (m.get(a["Band Member"]) || 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+function renderTiles(c) {
+  $("t-total").textContent = albums.length;
+  $("t-members").textContent = c.length;
+  if (!c.length) return;
+  const max = c[0][1], leaders = c.filter(x => x[1] === max).map(x => x[0]);
+  $("t-top").textContent = max;
+  $("t-top-note").textContent = leaders.length > 1 ? "Tied: " + leaders.join(", ") : leaders[0];
+}
+
+function renderChart(c) {
+  const max = Math.max(1, ...c.map(x => x[1]));
+  const active = $("member-filter").value;
+  $("chart").innerHTML = c.map(([name, n]) => {
+    const cls = active ? (active === name ? " active" : " dim") : "";
+    return `<div class="bar-row${cls}" role="listitem" tabindex="0" data-name="${esc(name)}" data-n="${n}"
+              aria-label="${esc(name)}: ${n} albums">
+        <div class="name">${esc(name)}</div>
+        <div class="bar-track"><div class="bar" style="width:calc((100% - 48px) * ${n / max})"></div><span class="bar-val">${n}</span></div>
+      </div>`;
+  }).join("");
+  const tip = $("tooltip");
+  $("chart").querySelectorAll(".bar-row").forEach(el => {
+    const show = e => {
+      const n = +el.dataset.n, pct = Math.round(n / albums.length * 100);
+      tip.innerHTML = `<b>${esc(el.dataset.name)}</b> · ${n} album${n === 1 ? "" : "s"} · ${pct}% of all picks`;
+      const card = el.closest(".card").getBoundingClientRect(), r = el.getBoundingClientRect();
+      tip.style.left = Math.min(card.width - tip.offsetWidth - 10, (e && e.clientX ? e.clientX - card.left + 12 : 110)) + "px";
+      tip.style.top = (r.top - card.top - 34) + "px";
+      tip.style.opacity = 1;
+    };
+    el.addEventListener("mousemove", show);
+    el.addEventListener("focus", () => show());
+    el.addEventListener("mouseleave", () => tip.style.opacity = 0);
+    el.addEventListener("blur", () => tip.style.opacity = 0);
+    const toggle = () => {
+      $("member-filter").value = $("member-filter").value === el.dataset.name ? "" : el.dataset.name;
+      renderAll(false);
+    };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  });
+}
+
+function renderTable() {
+  const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
+  let list = albums.filter(a => (!m || a["Band Member"] === m) &&
+    (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
+  list.sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base" })) * sortDir;
+  });
+  document.querySelectorAll("th").forEach(th =>
+    th.querySelector(".arrow").textContent = th.dataset.key === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : "");
+  $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
+  $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td>${esc(a.Artist)}</td>
+      <td>${esc(a["Album Name"])}</td><td>${esc(a["Band Member"])}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="count">No albums match.</td></tr>`;
+}
+
+function renderAll(full = true) {
+  const c = counts();
+  if (full) {
+    renderTiles(c);
+    const names = c.map(x => x[0]).sort((a, b) => a.localeCompare(b));
+    const sel = $("member-filter"), cur = sel.value;
+    sel.innerHTML = `<option value="">All band members</option>` + names.map(n => `<option>${esc(n)}</option>`).join("");
+    sel.value = cur;
+    $("members").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+  }
+  renderChart(c);
+  renderTable();
+}
+
+$("search").addEventListener("input", renderTable);
+$("member-filter").addEventListener("change", () => renderAll(false));
+document.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+  if (sortKey === th.dataset.key) sortDir *= -1; else { sortKey = th.dataset.key; sortDir = 1; }
+  renderTable();
+}));
+
+$("add-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const artist = $("f-artist").value.trim(), album = $("f-album").value.trim();
+  let member = $("f-member").value.trim();
+  // Match an existing name regardless of capitalisation.
+  const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === member.toLowerCase());
+  if (existing) member = existing;
+  if (!REPO) {
+    $("form-note").innerHTML = `<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`;
+    return;
+  }
+  const params = new URLSearchParams({ template: "add-album.yml", title: `[Album] ${artist} – ${album}`, artist, album, member });
+  window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
+  e.target.reset();
+});
+
+fetch("albums.csv", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(t => { albums = parseCSV(t); renderAll(); })
+  .catch(() => {
+    $("rows").innerHTML = `<tr><td colspan="4" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
+  });
+</script>
+</body>
+</html>

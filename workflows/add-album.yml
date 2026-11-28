@@ -1,0 +1,51 @@
+name: Add album from issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: albums-csv
+  cancel-in-progress: false
+
+jobs:
+  add-album:
+    # Only album issues, and only from people with access to the repo
+    # (so strangers on a public repo can't edit your list).
+    if: >-
+      startsWith(github.event.issue.title, '[Album]') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Append album to albums.csv
+        id: add
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 scripts/add_album.py
+
+      - name: Commit and push
+        if: steps.add.outputs.added == 'true'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add albums.csv
+          git commit -m "Add album from issue #${ISSUE_NUMBER}"
+          git pull --rebase
+          git push
+
+      - name: Reply and close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          MESSAGE: ${{ steps.add.outputs.message }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$MESSAGE"
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"

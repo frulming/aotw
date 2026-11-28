@@ -28,7 +28,7 @@
   h2 { font-size: 16px; margin: 0 0 4px; }
   .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
   .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tiles { display: grid; grid-template-columns: minmax(180px, 240px); gap: 12px; margin-bottom: 20px; }
   .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
   .tile .label { color: var(--text-2); font-size: 13px; }
   .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -36,6 +36,10 @@
 
   /* Bar chart */
   .chart { margin-top: 14px; position: relative; }
+  .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .chart-head h2 { margin: 0; }
+  .total { color: var(--text-2); font-size: 14px; white-space: nowrap; }
+  .total b { color: var(--text); font-size: 22px; font-weight: 650; margin-left: 6px; font-variant-numeric: tabular-nums; }
   .bar-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; padding: 5px 0; cursor: pointer; border-radius: 6px; }
   .bar-row .name { text-align: right; font-size: 14px; }
   .bar-track { position: relative; height: 26px; display: flex; align-items: center; }
@@ -49,6 +53,12 @@
   .hint { color: var(--text-2); font-size: 13px; margin-top: 10px; }
 
   /* Form */
+  dialog { width: min(760px, calc(100vw - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 22px 18px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; }
+  button.close { background: transparent; color: var(--text-2); font-size: 16px; padding: 4px 8px; font-weight: 400; }
+  button.close:hover { color: var(--text); filter: none; }
   form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
   label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
   input, select { width: 100%; font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
@@ -96,28 +106,47 @@
       <h1>Album of the Week</h1>
       <p class="sub">Every album the band has passed around, and who brought it.</p>
     </div>
-    <a class="btn" id="add-jump" href="#add">+ Add album</a>
+    <button type="button" class="btn" id="add-open">+ Add album</button>
   </header>
 
-  <section class="tiles" aria-label="Summary">
-    <div class="tile"><div class="label">Albums</div><div class="value" id="t-total">–</div></div>
-    <div class="tile"><div class="label">Band members</div><div class="value" id="t-members">–</div></div>
-    <div class="tile"><div class="label">Most picks</div><div class="value" id="t-top">–</div><div class="note" id="t-top-note"></div></div>
-  </section>
 
   <section class="card" aria-labelledby="chart-title">
-    <h2 id="chart-title">Albums per band member</h2>
+    <div class="chart-head">
+      <h2 id="chart-title">Albums per band member</h2>
+      <div class="total">Total albums <b id="t-total">–</b></div>
+    </div>
     <div class="chart" id="chart" role="list"></div>
     <div class="tooltip" id="tooltip" role="tooltip"></div>
     <p class="hint">Click a bar to filter the album list to that person.</p>
   </section>
 
-  <section class="card" id="add" aria-labelledby="add-title">
+  <section class="card" aria-labelledby="list-title">
+    <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
+    <div class="table-tools">
+      <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
+      <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-key="#">#<span class="arrow"></span></th>
+        <th data-key="Artist">Artist <span class="arrow"></span></th>
+        <th data-key="Album Name">Album <span class="arrow"></span></th>
+        <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <div class="dialog-head">
     <h2 id="add-title">Add an album</h2>
-    <form id="add-form">
+    <button type="button" class="close" id="add-close" aria-label="Close">✕</button>
+  </div>
+  <form id="add-form">
       <div><label for="f-artist">Artist</label><input id="f-artist" required autocomplete="off"></div>
       <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
-      <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a new name"><datalist id="members"></datalist></div>
+      <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a name"><datalist id="members"></datalist></div>
       <button type="submit">Add</button>
     </form>
     <p class="form-note" id="form-note"></p>
@@ -139,25 +168,7 @@
         </div>
       </div>
     </details>
-  </section>
-
-  <section class="card" aria-labelledby="list-title">
-    <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
-    <div class="table-tools">
-      <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
-      <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
-    </div>
-    <table>
-      <thead><tr>
-        <th data-key="#">#<span class="arrow"></span></th>
-        <th data-key="Artist">Artist <span class="arrow"></span></th>
-        <th data-key="Album Name">Album <span class="arrow"></span></th>
-        <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
-      </tr></thead>
-      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
-    </table>
-  </section>
-</main>
+</dialog>
 
 <script>
 // If you rename the repo or use a custom domain, set this to "owner/repo".
@@ -210,11 +221,6 @@ function counts() {
 
 function renderTiles(c) {
   $("t-total").textContent = albums.length;
-  $("t-members").textContent = c.length;
-  if (!c.length) return;
-  const max = c[0][1], leaders = c.filter(x => x[1] === max).map(x => x[0]);
-  $("t-top").textContent = max;
-  $("t-top-note").textContent = leaders.length > 1 ? "Tied: " + leaders.join(", ") : leaders[0];
 }
 
 function renderChart(c) {
@@ -370,6 +376,7 @@ $("add-form").addEventListener("submit", async e => {
     const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member });
     window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
     e.target.reset();
+    $("add-dialog").close();
     return;
   }
 
@@ -389,6 +396,9 @@ $("add-form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Add";
 });
 refreshConnectUI();
+$("add-open").addEventListener("click", () => { savedNote = ""; refreshConnectUI(); $("add-dialog").showModal(); $("f-artist").focus(); });
+$("add-close").addEventListener("click", () => $("add-dialog").close());
+$("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });
 
 async function loadAlbums() {
   const token = store.get();

@@ -57,7 +57,18 @@
   button, .btn { font: inherit; font-weight: 600; background: var(--btn); color: #fff; border: 0; border-radius: 8px;
     padding: 9px 16px; cursor: pointer; text-decoration: none; white-space: nowrap; display: inline-block; }
   button:hover, .btn:hover { filter: brightness(1.08); }
-  .form-note { color: var(--text-2); font-size: 13px; margin-top: 10px; }
+  .form-note { color: var(--text-2); font-size: 13px; margin-top: 10px; min-height: 1em; }
+  .form-note.ok { color: var(--text); }
+  button:disabled { opacity: .6; cursor: progress; }
+  button.secondary { background: transparent; color: var(--text-2); border: 1px solid var(--border); font-weight: 500; }
+  .connect { margin-top: 12px; font-size: 13px; color: var(--text-2); }
+  .connect summary { cursor: pointer; }
+  .connect a { color: var(--accent); }
+  .connect-body { margin-top: 8px; }
+  .connect-body p { margin: 0 0 8px; }
+  .connect-body ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.7; }
+  .token-row { display: flex; gap: 8px; max-width: 560px; }
+  .token-row input { flex: 1; }
 
   /* Table */
   .table-tools { display: flex; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
@@ -109,7 +120,25 @@
       <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a new name"><datalist id="members"></datalist></div>
       <button type="submit">Add</button>
     </form>
-    <p class="form-note" id="form-note">This opens a pre-filled GitHub issue. Press <b>Create</b> there and the album is saved to the list within a minute or so — then refresh this page.</p>
+    <p class="form-note" id="form-note"></p>
+    <details id="connect" class="connect">
+      <summary id="connect-summary">Connect GitHub to add albums with one click</summary>
+      <div class="connect-body">
+        <p>Paste a GitHub token that can edit this repo. It's kept only in this browser, never in the repo. <a href="#" id="token-help-toggle">How do I get one?</a></p>
+        <ol id="token-help" hidden>
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>.</li>
+          <li>Name it (e.g. “Album of the Week”) and pick an expiration.</li>
+          <li><b>Repository access:</b> Only select repositories → choose this repo.</li>
+          <li><b>Permissions → Repository permissions → Contents:</b> Read and write.</li>
+          <li>Click <b>Generate token</b>, copy it, and paste it below.</li>
+        </ol>
+        <div class="token-row">
+          <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub token">
+          <button type="button" id="token-save">Save</button>
+          <button type="button" id="token-forget" class="secondary">Disconnect</button>
+        </div>
+      </div>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="list-title">
@@ -259,24 +288,122 @@ document.querySelectorAll("th").forEach(th => th.addEventListener("click", () =>
   renderTable();
 }));
 
-$("add-form").addEventListener("submit", e => {
+// ---- Saving albums -------------------------------------------------------
+// With a token: the page commits the new row to albums.csv directly (no issue, no title).
+// Without one: it falls back to opening the pre-filled "Add an album" issue form.
+const TOKEN_KEY = "aotw-github-token";
+const store = {
+  get() { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } },
+  set(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} },
+};
+let savedNote = "";
+
+function note(html, cls = "") { $("form-note").className = "form-note " + cls; $("form-note").innerHTML = html; }
+
+function refreshConnectUI() {
+  const has = !!store.get();
+  $("connect-summary").textContent = has ? "✓ Connected to GitHub — albums save instantly" : "Connect GitHub to add albums with one click";
+  $("token-forget").hidden = !has;
+  $("token").value = "";
+  if (!savedNote) note(has ? "" : "Not connected: clicking Add opens a pre-filled GitHub issue instead. Press Create there and it's saved within a minute.");
+}
+$("token-help-toggle").addEventListener("click", e => { e.preventDefault(); $("token-help").hidden = !$("token-help").hidden; });
+$("token-save").addEventListener("click", async () => {
+  const t = $("token").value.trim();
+  if (!t) return;
+  const btn = $("token-save"); btn.disabled = true;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}`, { headers: ghHeaders(t) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? "That token isn't valid." : `GitHub can't find ${REPO} with that token — check its repository access.`);
+    if (j.permissions && !j.permissions.push) throw new Error("That token can read the repo but not edit it — set Contents to Read and write.");
+    store.set(t); savedNote = ""; $("connect").open = false; refreshConnectUI();
+    note("Connected. New albums now save straight to the list.", "ok");
+  } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
+  btn.disabled = false;
+});
+$("token-forget").addEventListener("click", () => { store.set(""); savedNote = ""; refreshConnectUI(); });
+
+function ghHeaders(token) {
+  return { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+}
+const b64decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const b64encode = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+const csvField = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+
+async function commitAlbum(token, entry) {
+  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
+    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect below." : `Couldn't read albums.csv from GitHub (${get.status}).`);
+    const file = await get.json();
+    const text = b64decode(file.content);
+    const rows = parseCSV(text);
+
+    // Reuse an existing member's spelling; refuse duplicates.
+    const known = rows.map(r => r["Band Member"]).find(n => n.toLowerCase() === entry.member.toLowerCase());
+    entry.member = known || entry.member.charAt(0).toUpperCase() + entry.member.slice(1);
+    const dup = rows.find(r => r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
+    if (dup) return { duplicate: dup, rows };
+
+    const line = [entry.artist, entry.album, entry.member].map(csvField).join(",");
+    const updated = text.replace(/\s*$/, "") + "\n" + line + "\n";
+    const put = await fetch(url, {
+      method: "PUT", headers: ghHeaders(token),
+      body: JSON.stringify({ message: `Add album: ${entry.artist} – ${entry.album} (${entry.member})`, content: b64encode(updated), sha: file.sha }),
+    });
+    if (put.ok) return { rows: parseCSV(updated), newMember: !known };
+    if (put.status === 409 && attempt === 0) continue; // someone else saved at the same moment; retry once
+    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo — set Contents to Read and write." : `GitHub didn't accept the change (${put.status}).`);
+  }
+}
+
+$("add-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const artist = $("f-artist").value.trim(), album = $("f-album").value.trim();
-  let member = $("f-member").value.trim();
-  // Match an existing name regardless of capitalisation.
-  const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === member.toLowerCase());
-  if (existing) member = existing;
-  if (!REPO) {
-    $("form-note").innerHTML = `<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`;
+  const entry = { artist: $("f-artist").value.trim(), album: $("f-album").value.trim(), member: $("f-member").value.trim() };
+  const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === entry.member.toLowerCase());
+  if (existing) entry.member = existing;
+  if (!REPO) { note(`<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`); return; }
+
+  const token = store.get();
+  if (!token) {
+    const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member });
+    window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
+    e.target.reset();
     return;
   }
-  const params = new URLSearchParams({ template: "add-album.yml", title: `[Album] ${artist} – ${album}`, artist, album, member });
-  window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
-  e.target.reset();
-});
 
-fetch("albums.csv", { cache: "no-store" })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  const btn = e.target.querySelector("button[type=submit]");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const res = await commitAlbum(token, entry);
+    albums = res.rows; renderAll();
+    if (res.duplicate) {
+      note(`<b>${esc(entry.album)}</b> by ${esc(entry.artist)} is already on the list (suggested by ${esc(res.duplicate["Band Member"])}).`);
+    } else {
+      savedNote = `Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)}, suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}. That's album #${albums.length}.`;
+      note(savedNote, "ok");
+      e.target.reset();
+    }
+  } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
+  btn.disabled = false; btn.textContent = "Add";
+});
+refreshConnectUI();
+
+async function loadAlbums() {
+  const token = store.get();
+  if (token && REPO) {
+    // Read the live file from GitHub so a refresh right after adding is never stale.
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/contents/albums.csv?t=${Date.now()}`, { headers: ghHeaders(token), cache: "no-store" });
+      if (r.ok) return b64decode((await r.json()).content);
+    } catch {}
+  }
+  const r = await fetch("albums.csv", { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+}
+loadAlbums()
   .then(t => { albums = parseCSV(t); renderAll(); })
   .catch(() => {
     $("rows").innerHTML = `<tr><td colspan="4" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;

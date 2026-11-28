@@ -15,18 +15,21 @@ Every album the band has passed around: the artist, the album, and which band me
 
 ## Adding an album
 
-You can add an album in either of two ways:
+**One-click (recommended):** on the dashboard, open **Connect GitHub to add albums with one click** and paste a token. The link there walks you through making one:
 
-- **From the dashboard:** fill in Artist, Album Name and Band Member, then click **Add**. GitHub opens with the issue already filled in. Click **Create**.
-- **From GitHub:** go to **Issues → New issue → Add an album**.
+- make it a fine-grained token
+- give it access to this repo only
+- set **Contents** to **Read and write**
 
-About a minute later, the Action adds the row to `albums.csv` and comments on the issue to confirm before closing it. Refresh the dashboard to see the new album.
+The token stays in that browser only and is never saved in the repo. After that, fill in Artist, Album Name and Band Member and click **Add**. The album is saved straight to `albums.csv`: no issue and no title. Each person who wants one-click adding connects once in their own browser.
 
-How the Action handles entries:
+**Without a token:** clicking **Add** opens a pre-filled GitHub issue. Press **Create** and the Action saves the album within about a minute and closes the issue. You can also start from **Issues → New issue → Add an album**.
 
-- **New band member:** type a name that isn't on the list and that person shows up on the dashboard automatically.
-- **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben` and the counts don't split.
-- **Duplicates:** if an artist and album pair is already on the list, nothing is added and the issue comment says so.
+Both ways:
+
+- **New band member:** a new name is added to the dashboard automatically.
+- **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben`.
+- **Duplicates:** an artist and album pair that's already on the list is not added.
 
 ## Editing or removing albums
 

@@ -341,7 +341,7 @@ function closePlayer() {
 function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
   const href = esc(spotifyUrl(a)), tip = exact ? "Open in Spotify" : "Search Spotify";
-  const cover = /^https:\/\/[a-z0-9.-]*scdn\.co\//i.test((a.Cover || "").trim())
+  const cover = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\//i.test((a.Cover || "").trim())
     ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="36" height="36">`
     : `<span class="cover none" aria-hidden="true">♪</span>`;
   const id = embedId(a);

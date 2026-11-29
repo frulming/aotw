@@ -59,7 +59,12 @@
   .dialog-head { display: flex; align-items: center; justify-content: space-between; }
   button.close { background: transparent; color: var(--text-2); font-size: 16px; padding: 4px 8px; font-weight: 400; }
   button.close:hover { color: var(--text); filter: none; }
-  form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
+  form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
+  .span2 { grid-column: span 2; }
+  .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
+  td a.album { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+  td a.album:hover { color: var(--accent); border-bottom-color: var(--accent); }
+  td a.album .ext { color: var(--text-2); font-size: 11px; margin-left: 4px; }
   label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
   input, select { width: 100%; font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
     border-radius: 8px; padding: 8px 10px; }
@@ -95,6 +100,7 @@
   .error { color: #dc3c3d; }
   @media (max-width: 720px) {
     form { grid-template-columns: 1fr; }
+    .span2 { grid-column: auto; }
     .bar-row { grid-template-columns: 70px 1fr; }
   }
 </style>
@@ -147,6 +153,7 @@
       <div><label for="f-artist">Artist</label><input id="f-artist" required autocomplete="off"></div>
       <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
       <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a name"><datalist id="members"></datalist></div>
+      <div class="span2"><label for="f-spotify">Spotify Link <span class="opt">(optional — Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/…"></div>
       <button type="submit">Add</button>
     </form>
     <p class="form-note" id="form-note"></p>
@@ -257,6 +264,17 @@ function renderChart(c) {
   });
 }
 
+// Exact Spotify link if one was saved, otherwise a Spotify search for "Artist Album".
+function spotifyUrl(a) {
+  const link = (a.Spotify || "").trim();
+  if (/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link)) return link;
+  return "https://open.spotify.com/search/" + encodeURIComponent(`${a.Artist} ${a["Album Name"]}`);
+}
+function albumLink(a) {
+  const exact = /^https:\/\//.test((a.Spotify || "").trim());
+  return `<a class="album" href="${esc(spotifyUrl(a))}" target="_blank" rel="noopener" title="${exact ? "Open in Spotify" : "Search Spotify"}">${esc(a["Album Name"])}</a>`;
+}
+
 function renderTable() {
   const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
   let list = albums.filter(a => (!m || a["Band Member"] === m) &&
@@ -269,7 +287,7 @@ function renderTable() {
     th.querySelector(".arrow").textContent = th.dataset.key === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : "");
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
   $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td>${esc(a.Artist)}</td>
-      <td>${esc(a["Album Name"])}</td><td>${esc(a["Band Member"])}</td></tr>`).join("")
+      <td>${albumLink(a)}</td><td>${esc(a["Band Member"])}</td></tr>`).join("")
     : `<tr><td colspan="4" class="count">No albums match.</td></tr>`;
 }
 
@@ -335,6 +353,12 @@ function ghHeaders(token) {
 }
 const b64decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
 const b64encode = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+const cleanSpotify = v => {
+  v = (v || "").trim();
+  if (!v) return "";
+  if (!/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(v)) throw new Error("That Spotify link doesn't look right — it should start with https://open.spotify.com/");
+  return v.split("?")[0];
+};
 const csvField = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 
 async function commitAlbum(token, entry) {
@@ -352,8 +376,12 @@ async function commitAlbum(token, entry) {
     const dup = rows.find(r => r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
     if (dup) return { duplicate: dup, rows };
 
-    const line = [entry.artist, entry.album, entry.member].map(csvField).join(",");
-    const updated = text.replace(/\s*$/, "") + "\n" + line + "\n";
+    let body = text.replace(/\s*$/, "");
+    const firstBreak = body.indexOf("\n");
+    const header = firstBreak < 0 ? body : body.slice(0, firstBreak);
+    if (!/(^|,)\s*Spotify\s*$/.test(header)) body = header + ",Spotify" + (firstBreak < 0 ? "" : body.slice(firstBreak));
+    const line = [entry.artist, entry.album, entry.member, entry.spotify].map(csvField).join(",");
+    const updated = body + "\n" + line + "\n";
     const put = await fetch(url, {
       method: "PUT", headers: ghHeaders(token),
       body: JSON.stringify({ message: `Add album: ${entry.artist} – ${entry.album} (${entry.member})`, content: b64encode(updated), sha: file.sha }),
@@ -366,14 +394,15 @@ async function commitAlbum(token, entry) {
 
 $("add-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const entry = { artist: $("f-artist").value.trim(), album: $("f-album").value.trim(), member: $("f-member").value.trim() };
+  const entry = { artist: $("f-artist").value.trim(), album: $("f-album").value.trim(), member: $("f-member").value.trim(), spotify: "" };
+  try { entry.spotify = cleanSpotify($("f-spotify").value); } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); return; }
   const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === entry.member.toLowerCase());
   if (existing) entry.member = existing;
   if (!REPO) { note(`<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`); return; }
 
   const token = store.get();
   if (!token) {
-    const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member });
+    const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member, spotify: entry.spotify });
     window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
     e.target.reset();
     $("add-dialog").close();

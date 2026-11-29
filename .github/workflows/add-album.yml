@@ -43,6 +43,10 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: python3 scripts/add_album.py
 
+      - name: Add the album cover (if it has a Spotify link)
+        if: steps.add.outputs.added == 'true'
+        run: python3 scripts/fill_covers.py
+
       - name: Commit and push
         if: steps.add.outputs.added == 'true'
         env:

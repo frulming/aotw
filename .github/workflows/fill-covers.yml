@@ -1,0 +1,36 @@
+name: Fill album covers
+
+# Runs whenever albums.csv changes (e.g. an album added from the dashboard),
+# and can be run by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: [albums.csv]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: albums-csv
+  cancel-in-progress: false
+
+jobs:
+  covers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look up covers for albums with a Spotify link
+        id: covers
+        run: python3 scripts/fill_covers.py
+
+      - name: Commit and push
+        if: steps.covers.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add albums.csv
+          git commit -m "Add album covers"
+          git pull --rebase
+          git push

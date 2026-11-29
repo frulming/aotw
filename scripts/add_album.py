@@ -29,9 +29,11 @@ def parse_issue_body(body: str) -> dict:
     return out
 
 
-def write_output(added: bool, message: str) -> None:
+def write_output(added: bool, message: str, title: str = "") -> None:
     path = os.environ.get("GITHUB_OUTPUT")
-    lines = f"added={'true' if added else 'false'}\nmessage<<EOF\n{message}\nEOF\n"
+    lines = (f"added={'true' if added else 'false'}\n"
+             f"message<<EOF\n{message}\nEOF\n"
+             f"title<<EOF\n{title}\nEOF\n")
     if path:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(lines)
@@ -40,9 +42,10 @@ def write_output(added: bool, message: str) -> None:
 
 def main() -> int:
     entry = parse_issue_body(os.environ.get("ISSUE_BODY", ""))
+    title = " – ".join(v for v in (entry["Artist"], entry["Album Name"]) if v)
     missing = [col for col, val in entry.items() if not val]
     if missing:
-        write_output(False, "Couldn't add this one — missing: " + ", ".join(missing) + ".")
+        write_output(False, "Couldn't add this one — missing: " + ", ".join(missing) + ".", title)
         return 0
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
@@ -57,7 +60,7 @@ def main() -> int:
         if (r["Artist"].strip().lower() == entry["Artist"].lower()
                 and r["Album Name"].strip().lower() == entry["Album Name"].lower()):
             write_output(False, f"**{entry['Album Name']}** by {entry['Artist']} is already on the list "
-                                f"(suggested by {r['Band Member']}), so nothing was added.")
+                                f"(suggested by {r['Band Member']}), so nothing was added.", title)
             return 0
 
     with open(CSV_PATH, "a", encoding="utf-8", newline="") as fh:
@@ -67,7 +70,7 @@ def main() -> int:
     new_member = entry["Band Member"].lower() not in known
     note = " (new band member!)" if new_member else ""
     write_output(True, f"Added **{entry['Album Name']}** by {entry['Artist']}, "
-                       f"suggested by {entry['Band Member']}{note}. Album #{len(rows) + 1}.")
+                       f"suggested by {entry['Band Member']}{note}. Album #{len(rows) + 1}.", title)
     return 0
 
 

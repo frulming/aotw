@@ -36,6 +36,16 @@
 
   /* Bar chart */
   .chart { margin-top: 14px; position: relative; }
+  .record-btn { position: relative; padding: 0; background: none; border: 0; cursor: pointer; line-height: 0;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); transition: transform .15s ease, filter .15s ease; }
+  .record-btn:hover { transform: translateY(-2px) rotate(-1deg); filter: drop-shadow(0 8px 16px rgba(0,0,0,.45)); }
+  .record-btn:active { transform: translateY(0); }
+  .record-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .record-btn img { display: block; width: 109px; height: 72px; }
+  .record-label { position: absolute; top: 0; bottom: 0; left: 35.5%; right: 1%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px; color: #2b2b2b; font-size: 11px; font-weight: 650; line-height: 1.1;
+    letter-spacing: .01em; text-align: center; }
+  .record-label b { font-size: 20px; font-weight: 600; line-height: 1; }
   .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .list-head h2 { margin: 0; }
   .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -159,7 +169,10 @@
   <section class="card" aria-labelledby="list-title">
     <div class="list-head">
       <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
-      <button type="button" class="btn" id="add-open">+ Add album</button>
+      <button type="button" class="record-btn" id="add-open" aria-label="Add album" title="Add album">
+        <img src="add-album.png" alt="" width="109" height="72">
+        <span class="record-label"><b>+</b>Add album</span>
+      </button>
     </div>
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">

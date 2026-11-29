@@ -64,6 +64,24 @@
   form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
   .span2 { grid-column: span 2; }
   .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
+  .album-cell { display: flex; align-items: center; gap: 10px; }
+  .album-cell > a:first-child { color: inherit; text-decoration: none; border: 0; }
+  .cover { width: 36px; height: 36px; border-radius: 4px; flex: 0 0 36px; display: block; object-fit: cover; background: var(--grid); }
+  button.play { position: relative; padding: 0; border: 0; background: none; border-radius: 4px; cursor: pointer; flex: 0 0 36px; }
+  button.play:hover { filter: none; }
+  .play-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px;
+    background: rgba(0,0,0,.5); border-radius: 4px; opacity: 0; transition: opacity .12s; }
+  button.play:hover .play-icon, button.play:focus-visible .play-icon, button.play.now .play-icon { opacity: 1; }
+  button.play.now .play-icon { background: rgba(37,125,224,.75); }
+  @media (hover: none) { .play-icon { opacity: .85; background: rgba(0,0,0,.35); } }
+  .player { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); z-index: 40;
+    border-radius: 14px; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
+  .player iframe { display: block; width: 100%; height: 152px; border: 0; border-radius: 12px; }
+  .player-close { position: absolute; top: -12px; right: -10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+  body.playing main { padding-bottom: 200px; }
+  body.playing .toast { bottom: 184px; }
+  .cover.none { display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 14px; opacity: .6; }
   td a.album { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
   td a.album:hover { color: var(--accent); border-bottom-color: var(--accent); }
   td a.album .ext { color: var(--text-2); font-size: 11px; margin-left: 4px; }
@@ -95,7 +113,7 @@
   th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--border);
     cursor: pointer; user-select: none; white-space: nowrap; }
   th .arrow { opacity: .6; }
-  td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
   th.actions, td.actions { width: 84px; text-align: right; padding-right: 4px; }
   button.del { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 8px; font-size: 14px;
     opacity: 0; transition: opacity .12s; }
@@ -159,6 +177,10 @@
     </table>
   </section>
 </main>
+<div class="player" id="player" hidden>
+  <iframe id="player-frame" src="about:blank" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+  <button type="button" class="player-close" id="player-close" aria-label="Close player" title="Close player">✕</button>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="add-dialog" aria-labelledby="add-title">
@@ -198,6 +220,10 @@
 // If you rename the repo or use a custom domain, set this to "owner/repo".
 // Otherwise it's worked out from the GitHub Pages address automatically.
 const REPO_OVERRIDE = "";
+
+// Spotify player: clicking an album cover plays it in a player docked at the bottom.
+// Don't like it? Change true to false and the player (and the ▶ on covers) goes away.
+const SHOW_PLAYER = true;
 
 function detectRepo() {
   if (REPO_OVERRIDE) return REPO_OVERRIDE;
@@ -287,9 +313,43 @@ function spotifyUrl(a) {
   if (/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link)) return link;
   return "https://open.spotify.com/search/" + encodeURIComponent(`${a.Artist} ${a["Album Name"]}`);
 }
+// The album's Spotify ID, if it has an exact album link (needed for the player).
+function embedId(a) {
+  if (!SHOW_PLAYER) return "";
+  const m = (a.Spotify || "").match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?album\/([A-Za-z0-9]+)/);
+  return m ? m[1] : "";
+}
+let nowPlaying = "";
+function playAlbum(id, title) {
+  nowPlaying = id;
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  $("player-frame").src = `https://open.spotify.com/embed/album/${encodeURIComponent(id)}?utm_source=generator${dark ? "&theme=0" : ""}`;
+  $("player-frame").title = `Spotify player: ${title}`;
+  $("player").hidden = false;
+  document.body.classList.add("playing");
+  document.querySelectorAll("button.play.now").forEach(b => b.classList.remove("now"));
+  document.querySelectorAll(`button.play[data-id="${CSS.escape(id)}"]`).forEach(b => b.classList.add("now"));
+}
+function closePlayer() {
+  nowPlaying = "";
+  $("player").hidden = true;
+  $("player-frame").src = "about:blank";   // stops playback
+  document.body.classList.remove("playing");
+  document.querySelectorAll("button.play.now").forEach(b => b.classList.remove("now"));
+}
+
 function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
-  return `<a class="album" href="${esc(spotifyUrl(a))}" target="_blank" rel="noopener" title="${exact ? "Open in Spotify" : "Search Spotify"}">${esc(a["Album Name"])}</a>`;
+  const href = esc(spotifyUrl(a)), tip = exact ? "Open in Spotify" : "Search Spotify";
+  const cover = /^https:\/\/[a-z0-9.-]*scdn\.co\//i.test((a.Cover || "").trim())
+    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="36" height="36">`
+    : `<span class="cover none" aria-hidden="true">♪</span>`;
+  const id = embedId(a);
+  const left = id
+    ? `<button type="button" class="play${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${cover}<span class="play-icon" aria-hidden="true">▶</span></button>`
+    : `<a href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${cover}</a>`;
+  return `<div class="album-cell">${left}` +
+    `<a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a></div>`;
 }
 
 function renderTable() {
@@ -504,6 +564,12 @@ $("add-form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Add";
 });
 refreshConnectUI();
+$("rows").addEventListener("click", e => {
+  const b = e.target.closest("button.play");
+  if (!b) return;
+  if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
+});
+$("player-close").addEventListener("click", closePlayer);
 $("add-open").addEventListener("click", () => { savedNote = ""; refreshConnectUI(); $("add-dialog").showModal(); $("f-artist").focus(); });
 $("add-close").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });

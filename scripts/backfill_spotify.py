@@ -161,7 +161,11 @@ def main() -> int:
         return 1
 
     with open(CSV_PATH, encoding="utf-8", newline="") as fh:
-        rows = list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        fields = list(reader.fieldnames or [])
+        rows = list(reader)
+    if "Spotify" not in fields:
+        fields.append("Spotify")
     for r in rows:
         r.setdefault("Spotify", "")
         r["Spotify"] = (r.get("Spotify") or "").strip()
@@ -185,9 +189,9 @@ def main() -> int:
 
     if not dry and filled:
         with open(CSV_PATH, "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=COLUMNS, extrasaction="ignore", lineterminator="\n")
+            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore", lineterminator="\n", restval="")
             w.writeheader()
-            w.writerows(rows)
+            w.writerows({k: (v or "") for k, v in r.items() if k in fields} for r in rows)
 
     mode = "Preview only — nothing was saved." if dry else "Saved to albums.csv."
     summary(f"## Spotify backfill\n\n{mode}\n\n"

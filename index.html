@@ -94,6 +94,13 @@
     cursor: pointer; user-select: none; white-space: nowrap; }
   th .arrow { opacity: .6; }
   td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th.actions, td.actions { width: 84px; text-align: right; padding-right: 4px; }
+  button.del { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 8px; font-size: 14px;
+    opacity: 0; transition: opacity .12s; }
+  tbody tr:hover button.del, button.del:focus-visible, button.del.armed { opacity: 1; }
+  button.del:hover { filter: none; background: var(--row-hover); }
+  button.del.armed { background: #dc3c3d; color: #fff; font-weight: 600; font-size: 13px; }
+  @media (hover: none) { button.del { opacity: .7; } }
   td.num { color: var(--text-2); font-variant-numeric: tabular-nums; width: 44px; }
   tbody tr:hover { background: var(--row-hover); }
   .count { color: var(--text-2); font-size: 13px; }
@@ -142,8 +149,9 @@
         <th data-key="Artist">Artist <span class="arrow"></span></th>
         <th data-key="Album Name">Album <span class="arrow"></span></th>
         <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
+        <th class="actions" aria-label="Actions"></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="5">Loading…</td></tr></tbody>
     </table>
   </section>
 </main>
@@ -288,12 +296,14 @@ function renderTable() {
     const x = a[sortKey], y = b[sortKey];
     return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base" })) * sortDir;
   });
-  document.querySelectorAll("th").forEach(th =>
+  document.querySelectorAll("th[data-key]").forEach(th =>
     th.querySelector(".arrow").textContent = th.dataset.key === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : "");
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
   $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td>${esc(a.Artist)}</td>
-      <td>${albumLink(a)}</td><td>${esc(a["Band Member"])}</td></tr>`).join("")
-    : `<tr><td colspan="4" class="count">No albums match.</td></tr>`;
+      <td>${albumLink(a)}</td><td>${esc(a["Band Member"])}</td>
+      <td class="actions">${canEdit() ? `<button type="button" class="del" data-n="${a["#"]}" aria-label="Delete ${esc(a["Album Name"])}" title="Delete">🗑</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="count">No albums match.</td></tr>`;
+  document.querySelectorAll("button.del").forEach(btn => btn.addEventListener("click", () => onDelete(btn)));
 }
 
 function renderAll(full = true) {
@@ -312,7 +322,7 @@ function renderAll(full = true) {
 
 $("search").addEventListener("input", renderTable);
 $("member-filter").addEventListener("change", () => renderAll(false));
-document.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+document.querySelectorAll("th[data-key]").forEach(th => th.addEventListener("click", () => {
   if (sortKey === th.dataset.key) sortDir *= -1; else { sortKey = th.dataset.key; sortDir = 1; }
   renderTable();
 }));
@@ -351,12 +361,12 @@ $("token-save").addEventListener("click", async () => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(r.status === 401 ? "That token isn't valid." : `GitHub can't find ${REPO} with that token — check its repository access.`);
     if (j.permissions && !j.permissions.push) throw new Error("That token can read the repo but not edit it — set Contents to Read and write.");
-    store.set(t); savedNote = ""; $("connect").open = false; refreshConnectUI();
+    store.set(t); savedNote = ""; $("connect").open = false; refreshConnectUI(); renderTable();
     note("Connected. New albums now save straight to the list.", "ok");
   } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
   btn.disabled = false;
 });
-$("token-forget").addEventListener("click", () => { store.set(""); savedNote = ""; refreshConnectUI(); });
+$("token-forget").addEventListener("click", () => { store.set(""); savedNote = ""; refreshConnectUI(); renderTable(); });
 
 function ghHeaders(token) {
   return { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
@@ -399,6 +409,59 @@ async function commitAlbum(token, entry) {
     if (put.ok) return { rows: parseCSV(updated), newMember: !known };
     if (put.status === 409 && attempt === 0) continue; // someone else saved at the same moment; retry once
     throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo — set Contents to Read and write." : `GitHub didn't accept the change (${put.status}).`);
+  }
+}
+
+// ---- Deleting albums (only when connected) --------------------------------
+function canEdit() { return !!(REPO && store.get()); }
+const toCSV = (cols, rows) => [cols.join(","), ...rows.map(r => cols.map(c => csvField(r[c] || "")).join(","))].join("\n") + "\n";
+
+async function removeAlbum(token, target) {
+  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
+    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
+    const file = await get.json();
+    const text = b64decode(file.content);
+    const header = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim());
+    const rows = parseCSV(text);
+    // Match on content, not position, in case the file changed since the page loaded.
+    const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
+    const idx = rows.findIndex(same);
+    if (idx < 0) return { rows, missing: true };
+    rows.splice(idx, 1);
+    const updated = toCSV(header, rows);
+    const put = await fetch(url, {
+      method: "PUT", headers: ghHeaders(token),
+      body: JSON.stringify({ message: `Remove album: ${target.Artist} – ${target["Album Name"]}`, content: b64encode(updated), sha: file.sha }),
+    });
+    if (put.ok) return { rows: parseCSV(updated) };
+    if (put.status === 409 && attempt === 0) continue;
+    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo." : `GitHub didn't accept the change (${put.status}).`);
+  }
+}
+
+let armTimer;
+async function onDelete(btn) {
+  if (!btn.classList.contains("armed")) {
+    document.querySelectorAll("button.del.armed").forEach(b => { b.classList.remove("armed"); b.textContent = "🗑"; });
+    btn.classList.add("armed"); btn.textContent = "Delete?";
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "🗑"; }, 4000);
+    return;
+  }
+  clearTimeout(armTimer);
+  const a = albums.find(x => String(x["#"]) === btn.dataset.n);
+  if (!a) return;
+  btn.disabled = true; btn.textContent = "Deleting…";
+  try {
+    const res = await removeAlbum(store.get(), a);
+    albums = res.rows; renderAll();
+    toast(res.missing ? `<b>${esc(a["Album Name"])}</b> was already gone — list refreshed.`
+                      : `Deleted <b>${esc(a["Album Name"])}</b> by ${esc(a.Artist)}`);
+  } catch (err) {
+    btn.disabled = false; btn.classList.remove("armed"); btn.textContent = "🗑";
+    toast(`<span style="color:#ff8a8a">${esc(err.message)}</span>`);
   }
 }
 
@@ -457,7 +520,7 @@ async function loadAlbums() {
 loadAlbums()
   .then(t => { albums = parseCSV(t); renderAll(); })
   .catch(() => {
-    $("rows").innerHTML = `<tr><td colspan="4" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
+    $("rows").innerHTML = `<tr><td colspan="5" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
   });
 </script>
 </body>

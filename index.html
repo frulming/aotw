@@ -124,7 +124,12 @@
     cursor: pointer; user-select: none; white-space: nowrap; }
   th .arrow { opacity: .6; }
   td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
-  th.actions, td.actions { width: 84px; text-align: right; padding-right: 4px; }
+  th.actions, td.actions { width: 112px; text-align: right; white-space: nowrap; padding-right: 4px; }
+  button.edit { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 6px; font-size: 13px;
+    opacity: 0; transition: opacity .12s; }
+  tbody tr:hover button.edit, button.edit:focus-visible { opacity: 1; }
+  button.edit:hover { filter: none; background: var(--row-hover); }
+  @media (hover: none) { button.edit { opacity: .7; } }
   button.del { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 8px; font-size: 14px;
     opacity: 0; transition: opacity .12s; }
   tbody tr:hover button.del, button.del:focus-visible, button.del.armed { opacity: 1; }
@@ -378,7 +383,7 @@ function renderTable() {
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
   $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td>${esc(a.Artist)}</td>
       <td>${albumLink(a)}</td><td>${esc(a["Band Member"])}</td>
-      <td class="actions">${canEdit() ? `<button type="button" class="del" data-n="${a["#"]}" aria-label="Delete ${esc(a["Album Name"])}" title="Delete">🗑</button>` : ""}</td></tr>`).join("")
+      <td class="actions">${canEdit() ? `<button type="button" class="edit" data-n="${a["#"]}" aria-label="Edit ${esc(a["Album Name"])}" title="Edit">✏️</button><button type="button" class="del" data-n="${a["#"]}" aria-label="Delete ${esc(a["Album Name"])}" title="Delete">🗑</button>` : ""}</td></tr>`).join("")
     : `<tr><td colspan="5" class="count">No albums match.</td></tr>`;
   document.querySelectorAll("button.del").forEach(btn => btn.addEventListener("click", () => onDelete(btn)));
 }
@@ -518,6 +523,63 @@ async function removeAlbum(token, target) {
   }
 }
 
+async function updateAlbum(token, target, entry) {
+  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
+    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
+    const file = await get.json();
+    const text = b64decode(file.content);
+    const header = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim());
+    if (!header.includes("Spotify")) header.push("Spotify");
+    const rows = parseCSV(text);
+    const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
+    const idx = rows.findIndex(same);
+    if (idx < 0) throw new Error("That album changed or was removed since the page loaded — refresh and try again.");
+
+    const known = rows.map(r => r["Band Member"]).find(n => n.toLowerCase() === entry.member.toLowerCase());
+    entry.member = known || entry.member.charAt(0).toUpperCase() + entry.member.slice(1);
+    const dup = rows.find((r, i) => i !== idx && r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
+    if (dup) return { duplicate: dup, rows };
+
+    const row = rows[idx];
+    const linkChanged = (row.Spotify || "") !== entry.spotify;
+    Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify });
+    if (linkChanged && header.includes("Cover")) row.Cover = "";   // the cover is refetched for the new link
+    const updated = toCSV(header, rows);
+    if (updated === text) return { rows, unchanged: true };
+    const put = await fetch(url, {
+      method: "PUT", headers: ghHeaders(token),
+      body: JSON.stringify({ message: `Edit album: ${entry.artist} – ${entry.album}`, content: b64encode(updated), sha: file.sha }),
+    });
+    if (put.ok) return { rows: parseCSV(updated), linkChanged };
+    if (put.status === 409 && attempt === 0) continue;
+    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo." : `GitHub didn't accept the change (${put.status}).`);
+  }
+}
+
+// The pop-up works in two modes: adding a new album, or editing an existing one.
+let editing = null;
+function openAddDialog() {
+  editing = null;
+  $("add-title").textContent = "Add an album";
+  $("add-form").reset();
+  $("add-form").querySelector("button[type=submit]").textContent = "Add";
+  $("connect").hidden = false;
+  savedNote = ""; refreshConnectUI();
+  $("add-dialog").showModal(); $("f-artist").focus();
+}
+function openEditDialog(a) {
+  editing = { Artist: a.Artist, "Album Name": a["Album Name"], "Band Member": a["Band Member"], Spotify: a.Spotify || "" };
+  $("add-title").textContent = "Edit album";
+  $("f-artist").value = a.Artist; $("f-album").value = a["Album Name"];
+  $("f-member").value = a["Band Member"]; $("f-spotify").value = a.Spotify || "";
+  $("add-form").querySelector("button[type=submit]").textContent = "Save";
+  $("connect").hidden = true;
+  note("");
+  $("add-dialog").showModal(); $("f-artist").focus();
+}
+
 let armTimer;
 async function onDelete(btn) {
   if (!btn.classList.contains("armed")) {
@@ -551,6 +613,23 @@ $("add-form").addEventListener("submit", async e => {
   if (!REPO) { note(`<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`); return; }
 
   const token = store.get();
+  if (editing) {
+    const btn = e.target.querySelector("button[type=submit]");
+    btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      const res = await updateAlbum(token, editing, entry);
+      albums = res.rows; renderAll();
+      if (res.duplicate) {
+        note(`<b>${esc(entry.album)}</b> by ${esc(entry.artist)} is already on the list (suggested by ${esc(res.duplicate["Band Member"])}).`);
+      } else {
+        $("add-dialog").close();
+        toast(res.unchanged ? "No changes to save."
+          : `Updated <b>${esc(entry.album)}</b> by ${esc(entry.artist)}${res.linkChanged && entry.spotify ? " — new cover in about a minute" : ""}`);
+      }
+    } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
+    btn.disabled = false; btn.textContent = "Save";
+    return;
+  }
   if (!token) {
     const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member, spotify: entry.spotify });
     window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
@@ -578,12 +657,14 @@ $("add-form").addEventListener("submit", async e => {
 });
 refreshConnectUI();
 $("rows").addEventListener("click", e => {
+  const ed = e.target.closest("button.edit");
+  if (ed) { const a = albums.find(x => String(x["#"]) === ed.dataset.n); if (a) openEditDialog(a); return; }
   const b = e.target.closest("button.play");
   if (!b) return;
   if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
 });
 $("player-close").addEventListener("click", closePlayer);
-$("add-open").addEventListener("click", () => { savedNote = ""; refreshConnectUI(); $("add-dialog").showModal(); $("f-artist").focus(); });
+$("add-open").addEventListener("click", openAddDialog);
 $("add-close").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });
 

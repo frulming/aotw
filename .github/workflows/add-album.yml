@@ -2,7 +2,8 @@ name: Add album from issue
 
 on:
   issues:
-    types: [opened]
+    # "reopened" lets you retry an issue by closing and reopening it.
+    types: [opened, reopened]
 
 permissions:
   contents: write
@@ -14,17 +15,30 @@ concurrency:
 
 jobs:
   add-album:
-    # Only album issues, and only from people with access to the repo
-    # (so strangers on a public repo can't edit your list).
+    # Only issues made from the "Add an album" form, whatever the title says.
     if: >-
-      startsWith(github.event.issue.title, '[Album]') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      contains(github.event.issue.body, '### Album Name') &&
+      contains(github.event.issue.body, '### Band Member')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check the author can edit this repo
+        id: who
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
+          echo "Author $AUTHOR has permission: $perm"
+          case "$perm" in
+            admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "allowed=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Append album to albums.csv
         id: add
+        if: steps.who.outputs.allowed == 'true'
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: python3 scripts/add_album.py
@@ -42,10 +56,22 @@ jobs:
           git push
 
       - name: Reply and close the issue
+        if: steps.who.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           MESSAGE: ${{ steps.add.outputs.message }}
+          TITLE: ${{ steps.add.outputs.title }}
         run: |
+          if [ -n "$TITLE" ]; then gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --title "$TITLE"; fi
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$MESSAGE"
           gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+
+      - name: Reply to people without access
+        if: steps.who.outputs.allowed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "Thanks! Only band members with access to this repo can add albums, so this one wasn't saved."

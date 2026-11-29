@@ -98,6 +98,10 @@
   tbody tr:hover { background: var(--row-hover); }
   .count { color: var(--text-2); font-size: 13px; }
   .error { color: #dc3c3d; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); background: var(--text); color: var(--surface);
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 50; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (max-width: 720px) {
     form { grid-template-columns: 1fr; }
     .span2 { grid-column: auto; }
@@ -143,6 +147,7 @@
     </table>
   </section>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="add-dialog" aria-labelledby="add-title">
   <div class="dialog-head">
@@ -217,7 +222,7 @@ function parseCSV(text) {
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let albums = [], sortKey = "#", sortDir = 1;
+let albums = [], sortKey = "#", sortDir = -1; // newest first
 const $ = id => document.getElementById(id);
 
 function counts() {
@@ -322,6 +327,11 @@ const store = {
 };
 let savedNote = "";
 
+let toastTimer;
+function toast(html) {
+  const t = $("toast"); t.innerHTML = html; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 4000);
+}
 function note(html, cls = "") { $("form-note").className = "form-note " + cls; $("form-note").innerHTML = html; }
 
 function refreshConnectUI() {
@@ -418,8 +428,10 @@ $("add-form").addEventListener("submit", async e => {
       note(`<b>${esc(entry.album)}</b> by ${esc(entry.artist)} is already on the list (suggested by ${esc(res.duplicate["Band Member"])}).`);
     } else {
       savedNote = `Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)}, suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}. That's album #${albums.length}.`;
-      note(savedNote, "ok");
       e.target.reset();
+      savedNote = "";
+      $("add-dialog").close();
+      toast(`Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)} — suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}`);
     }
   } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
   btn.disabled = false; btn.textContent = "Add";

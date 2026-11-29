@@ -36,6 +36,8 @@
 
   /* Bar chart */
   .chart { margin-top: 14px; position: relative; }
+  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .list-head h2 { margin: 0; }
   .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .chart-head h2 { margin: 0; }
   .total { color: var(--text-2); font-size: 14px; white-space: nowrap; }
@@ -123,7 +125,6 @@
       <h1>Album of the Week</h1>
       <p class="sub">Every album the band has passed around, and who brought it.</p>
     </div>
-    <button type="button" class="btn" id="add-open">+ Add album</button>
   </header>
 
 
@@ -138,7 +139,10 @@
   </section>
 
   <section class="card" aria-labelledby="list-title">
-    <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
+    <div class="list-head">
+      <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
+      <button type="button" class="btn" id="add-open">+ Add album</button>
+    </div>
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
       <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>

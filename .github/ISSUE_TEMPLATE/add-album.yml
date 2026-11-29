@@ -1,5 +1,5 @@
 name: Add an album
-description: Add a new album to the list. It's saved to albums.csv automatically.
+description: Add a new album to the list. Leave the title as-is — it's renamed to "Artist – Album" automatically.
 title: "[Album] "
 labels: ["add-album"]
 body:
@@ -25,3 +25,11 @@ body:
       placeholder: e.g. Alex
     validations:
       required: true
+  - type: input
+    id: spotify
+    attributes:
+      label: Spotify Link
+      description: Optional. In Spotify, open the album → Share → Copy album link. Leave blank and the dashboard links to a Spotify search instead.
+      placeholder: https://open.spotify.com/album/...
+    validations:
+      required: false

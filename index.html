@@ -393,6 +393,17 @@
   .install-note { color: var(--text-2); font-size: 13.5px; margin: 10px 2px 4px; }
   .install-note:empty { display: none; }
   .install-copy { width: 100%; min-height: 46px; margin-top: 8px; }
+  /* --- "new album" turntable celebration --- */
+  .spin-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px;
+    background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); cursor: pointer;
+    animation: spin-in .35s ease-out; }
+  .spin-overlay.out { opacity: 0; transition: opacity .45s ease; }
+  .spin-overlay figure { margin: 0; width: min(540px, 100%); text-align: center; }
+  .spin-overlay img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+  .spin-overlay figcaption { margin-top: 14px; color: #fff; font-size: 17px; line-height: 1.4; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .spin-overlay figcaption small { display: block; color: rgba(255,255,255,.75); font-size: 14px; margin-top: 2px; }
+  @keyframes spin-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
   /* ================= iPhone / touch polish ================= */
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   button, a, select, input, .tile-art { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -517,6 +528,12 @@
 </div>
 <div class="backdrop" id="backdrop" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="spin-overlay" id="spin-overlay" hidden role="status" aria-live="polite">
+  <figure>
+    <img id="spin-gif" alt="A record spinning on a turntable" width="540" height="304">
+    <figcaption id="spin-caption"></figcaption>
+  </figure>
+</div>
 
 <dialog id="install-dialog" class="install-dialog" aria-labelledby="install-title">
   <div class="dialog-head">
@@ -1381,11 +1398,45 @@ $("add-form").addEventListener("submit", async e => {
       e.target.reset();
       savedNote = "";
       $("add-dialog").close();
+      markSeen();
+      celebrate(entry);
       toast(`Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)} — suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}`);
     }
   } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
   btn.disabled = false; btn.textContent = "Add";
 });
+// A turntable plays for 5 seconds whenever a new album is added: right after you save one,
+// and once on each device the first time it opens the page after someone else added one.
+const SPIN_MS = 5000;
+let spinTimer = null;
+function celebrate(entry) {
+  const o = $("spin-overlay");
+  clearTimeout(spinTimer);
+  $("spin-gif").src = "vinyl-spin.gif?" + Date.now();   // fresh src so the GIF starts from the top
+  $("spin-caption").innerHTML = `New album of the week: <b>${esc(entry.album)}</b> by ${esc(entry.artist)}` +
+    (entry.member ? `<small>picked by ${esc(entry.member)}</small>` : "");
+  o.classList.remove("out"); o.hidden = false;
+  spinTimer = setTimeout(hideSpin, SPIN_MS);
+}
+function hideSpin() {
+  const o = $("spin-overlay");
+  if (o.hidden) return;
+  clearTimeout(spinTimer);
+  o.classList.add("out");
+  setTimeout(() => { o.hidden = true; o.classList.remove("out"); $("spin-gif").removeAttribute("src"); }, 450);
+}
+$("spin-overlay").addEventListener("click", hideSpin);
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideSpin(); });
+const albumKey = a => a ? `${a["Artist"]}|${a["Album Name"]}`.toLowerCase() : "";
+function markSeen() { try { localStorage.setItem("aotw-last-seen", albumKey(albums[albums.length - 1])); } catch {} }
+function celebrateIfNew() {
+  const latest = albums[albums.length - 1]; if (!latest) return;
+  let seen = null; try { seen = localStorage.getItem("aotw-last-seen"); } catch {}
+  markSeen();
+  if (seen && seen !== albumKey(latest))
+    celebrate({ album: latest["Album Name"], artist: latest["Artist"], member: latest["Band Member"] });
+}
+
 refreshConnectUI();
 $("player-close").addEventListener("click", closePlayer);
 
@@ -1536,7 +1587,7 @@ fetch("playlist.json", { cache: "no-store" })
   .catch(() => {});
 
 loadAlbums()
-  .then(t => { albums = parseCSV(t); renderAll(); })
+  .then(t => { albums = parseCSV(t); renderAll(); celebrateIfNew(); })
   .catch(() => {
     $("wall").innerHTML = `<p class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</p>`;
   });

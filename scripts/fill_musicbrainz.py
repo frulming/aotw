@@ -1,9 +1,11 @@
 """Backup source for release year, runtime and genre: MusicBrainz (free, no keys).
 
-Fills only what's still missing after the Spotify step:
-  - albums with no Spotify album link (e.g. Bandcamp)          → year, runtime, genre
-  - albums Spotify hasn't handled yet (e.g. while rate-limited) → year, runtime, genre
-  - albums Spotify handled but had no genre for                 → genre only
+Fills only what Spotify can't:
+  - albums with no Spotify album link (e.g. Bandcamp) → year, runtime, genre
+  - albums Spotify already handled but left gaps     → just the missing pieces (usually genre)
+Albums with a Spotify link that Spotify hasn't reached yet are left for Spotify, which
+gives exact data. MusicBrainz throttles shared servers like GitHub's, so this step is
+deliberately gentle: a few albums per run, slow pacing, and it gives up quickly.
 Each album is tried once (the "MB Checked" column records when), so misses don't
 keep costing time. Values you typed yourself are never replaced. When the Spotify
 step later handles an album, its exact data replaces anything filled in here.
@@ -27,7 +29,9 @@ from csvutil import RateLimited, read_albums, today, wait_for_retry, write_album
 
 API = "https://musicbrainz.org/ws/2"
 UA = "AlbumOfTheWeek/1.0 ( https://github.com/frulming/aotw )"
-TIME_BUDGET = int(os.environ.get("MB_TIME_BUDGET", "420"))   # seconds; stay well inside the job's 10-minute limit
+TIME_BUDGET = int(os.environ.get("MB_TIME_BUDGET", "150"))   # seconds per run
+MAX_ALBUMS = int(os.environ.get("MB_MAX_ALBUMS", "10"))       # albums per run; the rest wait for the next run
+PACE = 2.0                                                     # seconds between requests
 SPOTIFY_ALBUM = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z]+/)?album/[A-Za-z0-9]+")
 _last = [0.0]
 
@@ -40,13 +44,13 @@ def get(path: str, **params) -> dict:
     params["fmt"] = "json"
     url = f"{API}/{path}?{urllib.parse.urlencode(params)}"
     for attempt in range(4):
-        wait = 1.1 - (time.monotonic() - _last[0])          # one request per second
+        wait = PACE - (time.monotonic() - _last[0])         # be gentle with MusicBrainz
         if wait > 0:
             time.sleep(wait)
         _last[0] = time.monotonic()
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=25) as r:
+            with urllib.request.urlopen(req, timeout=12) as r:
                 raw = r.read()
             try:
                 return json.loads(raw)
@@ -61,7 +65,7 @@ def get(path: str, **params) -> dict:
                 continue
             raise
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
-            if attempt < 3:
+            if attempt < 1:                                  # one quick retry, then give up on this album
                 time.sleep(3)
                 continue
             raise Unreachable(f"couldn't reach MusicBrainz ({getattr(e, 'reason', e)})")
@@ -140,14 +144,14 @@ def main() -> int:
     started = time.monotonic()
     todo = []
     for r in rows:
-        if r.get("MB Checked"):
-            continue
+        if r.get("MB Checked") or (r.get("Year") and r.get("Runtime") and r.get("Genre")):
+            continue                                      # already tried, or nothing missing
         from_spotify = r.get("Details From") == "spotify"
-        if from_spotify and r.get("Genre"):
-            continue                                      # Spotify covered everything
-        if not from_spotify and r.get("Year") and r.get("Runtime") and r.get("Genre"):
-            continue                                      # nothing missing
+        has_spotify = bool(SPOTIFY_ALBUM.match(r.get("Spotify", "")))
+        if has_spotify and not from_spotify:
+            continue                                      # leave it for Spotify, which has exact data
         todo.append((r, from_spotify))
+    todo = todo[:MAX_ALBUMS]
 
     filled, missed, stopped, lines, processed, trouble, errors = 0, [], "", [], 0, 0, []
     for r, genre_only in todo:
@@ -172,7 +176,7 @@ def main() -> int:
         except Unreachable as e:
             errors.append(f"{label}: {e}")
             trouble += 1
-            if trouble >= 3:
+            if trouble >= 2:
                 stopped = f"Stopped early: {e}. Nothing was lost — it'll try again next run."
                 break
             continue
@@ -181,7 +185,7 @@ def main() -> int:
             continue
         trouble = 0
         got = []
-        if not genre_only:
+        if True:                                          # only ever fills empty fields
             if not r.get("Year") and year:
                 r["Year"] = year; got.append(year)
             if not r.get("Runtime") and runtime:

@@ -9,6 +9,7 @@ Needs secrets SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN.
 """
 import base64
 import csv
+import hashlib
 import json
 import os
 import re
@@ -134,6 +135,23 @@ def main() -> int:
         summary("⏸️ **Playlist sync skipped** — missing secret(s): " + ", ".join(missing) +
                 ". See the README section *Spotify playlist* for the one-time setup.")
         return 0
+    # Skip all Spotify calls when the album list hasn't changed since the last sync
+    # (this runs after every covers/details job, so most runs have nothing to do).
+    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
+        ids = []
+        for r in csv.DictReader(fh):
+            m = ALBUM_RE.match((r.get("Spotify") or "").strip())
+            if m and m.group(1) not in ids:
+                ids.append(m.group(1))
+    fingerprint = hashlib.sha1(",".join(ids).encode()).hexdigest()[:16]
+    saved = {}
+    if os.path.exists(PLAYLIST_FILE):
+        with open(PLAYLIST_FILE, encoding="utf-8") as fh:
+            saved = json.load(fh)
+    if saved.get("id") and saved.get("albums") == fingerprint and os.environ.get("FORCE_SYNC") != "true":
+        summary(f"✅ **{NAME}** — no album changes since the last sync, so nothing to do.")
+        return 0
+
     try:
         sp = Spotify(access_token())
     except urllib.error.HTTPError as e:
@@ -181,6 +199,7 @@ def main() -> int:
         summary(f"❌ **Spotify refused a request** ({e.code} on {e.url.split('?')[0]}): {getattr(e, 'body', '')}")
         return 1
 
+    playlist["albums"] = fingerprint                    # remember what was synced
     summary(f"\n[Open the playlist on Spotify]({playlist['url']})")
     if skipped:
         summary(f"\n{len(skipped)} album(s) aren't in the playlist because they have no exact Spotify link: "

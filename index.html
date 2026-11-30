@@ -74,13 +74,13 @@
   form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
   .span2 { grid-column: span 2; }
   .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
-  .album-cell { display: flex; align-items: center; gap: 10px; }
+  .album-cell { display: flex; align-items: center; gap: 14px; }
   .album-cell > a:first-child { color: inherit; text-decoration: none; border: 0; }
-  .cover { width: 36px; height: 36px; border-radius: 4px; flex: 0 0 36px; display: block; object-fit: cover; background: var(--grid); }
-  button.play { position: relative; padding: 0; border: 0; background: none; border-radius: 4px; cursor: pointer; flex: 0 0 36px; }
+  .cover { width: 64px; height: 64px; border-radius: 6px; flex: 0 0 64px; display: block; object-fit: cover; background: var(--grid); }
+  button.play { position: relative; padding: 0; border: 0; background: none; border-radius: 6px; cursor: pointer; flex: 0 0 64px; }
   button.play:hover { filter: none; }
-  .play-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px;
-    background: rgba(0,0,0,.5); border-radius: 4px; opacity: 0; transition: opacity .12s; }
+  .play-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+    background: rgba(0,0,0,.5); border-radius: 6px; opacity: 0; transition: opacity .12s; }
   button.play:hover .play-icon, button.play:focus-visible .play-icon, button.play.now .play-icon { opacity: 1; }
   button.play.now .play-icon { background: rgba(37,125,224,.75); }
   @media (hover: none) { .play-icon { opacity: .85; background: rgba(0,0,0,.35); } }
@@ -91,7 +91,7 @@
     background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
   body.playing main { padding-bottom: 200px; }
   body.playing .toast { bottom: 184px; }
-  .cover.none { display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 14px; opacity: .6; }
+  .cover.none { display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 20px; opacity: .6; }
   td a.album { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
   td a.album:hover { color: var(--accent); border-bottom-color: var(--accent); }
   td a.album .ext { color: var(--text-2); font-size: 11px; margin-left: 4px; }
@@ -360,7 +360,7 @@ function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
   const href = esc(spotifyUrl(a)), tip = exact ? "Open in Spotify" : "Search Spotify";
   const cover = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\//i.test((a.Cover || "").trim())
-    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="36" height="36">`
+    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="64" height="64">`
     : `<span class="cover none" aria-hidden="true">♪</span>`;
   const id = embedId(a);
   const left = id

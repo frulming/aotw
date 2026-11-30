@@ -6,8 +6,12 @@ and tidy up artist/album names to Spotify's official spelling.
 - Genre   = the main artist's genres from Spotify (up to 3, separated by "; "),
             looked up together with year/runtime. Genres you type yourself are kept.
 - Artist Link = the main artist's Spotify page (so the dashboard can link to it).
-- Names   = cleaned ONCE per album, the first time its details are filled (when
-            Year is still empty). After that, names you edit yourself are kept.
+- Names   = cleaned ONCE per album, the first time Spotify handles it.
+            After that, names you edit yourself are kept.
+
+Spotify is the authority: each album with a Spotify link is handled once (the
+"Details From" column then says "spotify"). Values the MusicBrainz backup filled in
+earlier are replaced with Spotify's; values you typed yourself are kept.
             Set FIX_NAMES=false to turn the name cleanup off.
 
 Only empty cells are filled; anything already there (including values you typed
@@ -112,12 +116,13 @@ def main() -> int:
     filled, failed, stopped, renames, no_genre = 0, [], "", [], 0
     for r in rows:
         m = ALBUM_RE.match(r.get("Spotify", ""))
-        if not m or (r.get("Year") and r.get("Runtime")):
-            continue   # already done; genres are only looked up the first time, to spare Spotify's rate limit
-        first_time = not r.get("Year")
+        if not m or r.get("Details From") == "spotify":
+            continue   # already handled by Spotify (once per album, to spare Spotify's rate limit)
+        first_time = True
+        from_mb = r.get("Details From") == "musicbrainz"   # MusicBrainz guesses get replaced
         try:
             year, runtime, sp_album, sp_artist, artist_id = album_details(token, m.group(1))
-            genre = "" if r.get("Genre") else artist_genres(token, artist_id)
+            genre = "" if (r.get("Genre") and not from_mb) else artist_genres(token, artist_id)
         except RateLimited as e:
             stopped = str(e)
             break
@@ -125,11 +130,11 @@ def main() -> int:
             failed.append(f"{r['Artist']} – {r['Album Name']} ({e.code})")
             continue
         changed = False
-        if not r.get("Year") and year:
+        if year and (not r.get("Year") or from_mb) and r.get("Year") != year:
             r["Year"] = year; changed = True
-        if not r.get("Runtime") and runtime:
+        if runtime and (not r.get("Runtime") or from_mb) and r.get("Runtime") != runtime:
             r["Runtime"] = runtime; changed = True
-        if not r.get("Genre") and genre:
+        if genre and (not r.get("Genre") or from_mb) and r.get("Genre") != genre:
             r["Genre"] = genre; changed = True
         if artist_id and not r.get("Artist Link"):
             r["Artist Link"] = f"https://open.spotify.com/artist/{artist_id}"; changed = True
@@ -144,6 +149,7 @@ def main() -> int:
             after = f"{r['Artist']} – {r['Album Name']}"
             if after != before:
                 renames.append(f"{before} → **{after}**")
+        r["Details From"] = "spotify"; changed = True
         if changed:
             filled += 1
             print(f"{r['Artist']} – {r['Album Name']}: {year} · {runtime} min")

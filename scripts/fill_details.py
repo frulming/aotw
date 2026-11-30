@@ -3,6 +3,8 @@ and tidy up artist/album names to Spotify's official spelling.
 
 - Year    = the album's release year (e.g. 2016)
 - Runtime = total length in minutes (e.g. 41)
+- Genre   = the main artist's genres from Spotify (up to 3, separated by "; "),
+            looked up together with year/runtime. Genres you type yourself are kept.
 - Names   = cleaned ONCE per album, the first time its details are filled (when
             Year is still empty). After that, names you edit yourself are kept.
             Set FIX_NAMES=false to turn the name cleanup off.
@@ -81,7 +83,16 @@ def album_details(token: str, album_id: str):
     runtime = str(round(ms / 60000)) if ms else ""
     name = (album.get("name") or "").strip()
     artists = ", ".join(a.get("name", "").strip() for a in album.get("artists") or [] if a.get("name"))
-    return (year if re.fullmatch(r"\d{4}", year) else ""), runtime, name, artists
+    first_artist = ((album.get("artists") or [{}])[0] or {}).get("id", "")
+    return (year if re.fullmatch(r"\d{4}", year) else ""), runtime, name, artists, first_artist
+
+
+def artist_genres(token: str, artist_id: str) -> str:
+    if not artist_id:
+        return ""
+    artist = get(token, f"https://api.spotify.com/v1/artists/{artist_id}")
+    genres = [g.strip() for g in artist.get("genres") or [] if g and g.strip()]
+    return "; ".join(genres[:3])
 
 
 def main() -> int:
@@ -97,14 +108,15 @@ def main() -> int:
 
     fix_names = os.environ.get("FIX_NAMES", "true").lower() != "false"
     fields, rows = read_albums()
-    filled, failed, stopped, renames = 0, [], "", []
+    filled, failed, stopped, renames, no_genre = 0, [], "", [], 0
     for r in rows:
         m = ALBUM_RE.match(r.get("Spotify", ""))
         if not m or (r.get("Year") and r.get("Runtime")):
-            continue
+            continue   # already done; genres are only looked up the first time, to spare Spotify's rate limit
         first_time = not r.get("Year")
         try:
-            year, runtime, sp_album, sp_artist = album_details(token, m.group(1))
+            year, runtime, sp_album, sp_artist, artist_id = album_details(token, m.group(1))
+            genre = "" if r.get("Genre") else artist_genres(token, artist_id)
         except RateLimited as e:
             stopped = str(e)
             break
@@ -116,6 +128,10 @@ def main() -> int:
             r["Year"] = year; changed = True
         if not r.get("Runtime") and runtime:
             r["Runtime"] = runtime; changed = True
+        if not r.get("Genre") and genre:
+            r["Genre"] = genre; changed = True
+        elif not r.get("Genre"):
+            no_genre += 1
         if fix_names and first_time:
             before = f"{r['Artist']} – {r['Album Name']}"
             if sp_artist and sp_artist != r["Artist"]:
@@ -139,6 +155,9 @@ def main() -> int:
         msg += f" Couldn't look up {len(failed)}: " + "; ".join(failed)
     if renames:
         msg += f" Tidied {len(renames)} name(s) to Spotify's spelling."
+    if no_genre:
+        msg += (f" Spotify had no genres for {no_genre} album(s) — you can type one in the edit pop-up (✏️)."
+                + (" (Spotify may no longer share genres with new apps.)" if no_genre == filled else ""))
     output(bool(filled), msg, renames)
     return 0
 

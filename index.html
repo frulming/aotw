@@ -284,7 +284,19 @@ function parseCSV(text) {
   if (field !== "" || row.length) { row.push(field); rows.push(row); }
   const head = rows.shift().map(h => h.trim());
   return rows.filter(r => r.some(v => v.trim() !== ""))
-    .map((r, i) => Object.fromEntries([["#", i + 1], ...head.map((h, j) => [h, (r[j] || "").trim()])]));
+    .map((r, i) => {
+      const o = { "#": i + 1 };
+      // If a column name appears twice, keep the first non-empty value.
+      head.forEach((h, j) => { const v = (r[j] || "").trim(); if (!(h in o) || (!o[h] && v)) o[h] = v; });
+      return o;
+    });
+}
+// Column names from the first line, without duplicates, always including the four core columns.
+function csvHeader(text) {
+  const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim()).filter(Boolean);
+  const cols = [...new Set(raw)];
+  for (const c of ["Artist", "Album Name", "Band Member", "Spotify"]) if (!cols.includes(c)) cols.push(c);
+  return cols;
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -488,12 +500,9 @@ async function commitAlbum(token, entry) {
     const dup = rows.find(r => r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
     if (dup) return { duplicate: dup, rows };
 
-    let body = text.replace(/\s*$/, "");
-    const firstBreak = body.indexOf("\n");
-    const header = firstBreak < 0 ? body : body.slice(0, firstBreak);
-    if (!/(^|,)\s*Spotify\s*$/.test(header)) body = header + ",Spotify" + (firstBreak < 0 ? "" : body.slice(firstBreak));
-    const line = [entry.artist, entry.album, entry.member, entry.spotify].map(csvField).join(",");
-    const updated = body + "\n" + line + "\n";
+    const header = csvHeader(text);
+    rows.push({ Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify });
+    const updated = toCSV(header, rows);
     const put = await fetch(url, {
       method: "PUT", headers: ghHeaders(token),
       body: JSON.stringify({ message: `Add album: ${entry.artist} – ${entry.album} (${entry.member})`, content: b64encode(updated), sha: file.sha }),
@@ -515,7 +524,7 @@ async function removeAlbum(token, target) {
     if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
     const file = await get.json();
     const text = b64decode(file.content);
-    const header = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim());
+    const header = csvHeader(text);
     const rows = parseCSV(text);
     // Match on content, not position, in case the file changed since the page loaded.
     const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
@@ -540,8 +549,7 @@ async function updateAlbum(token, target, entry) {
     if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
     const file = await get.json();
     const text = b64decode(file.content);
-    const header = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim());
-    if (!header.includes("Spotify")) header.push("Spotify");
+    const header = csvHeader(text);
     const rows = parseCSV(text);
     const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
     const idx = rows.findIndex(same);

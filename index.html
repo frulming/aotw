@@ -1178,11 +1178,15 @@ async function updateAlbum(token, target, entry) {
     const row = rows[idx];
     const linkChanged = (row.Spotify || "") !== entry.spotify;
     const yearTyped = entry.year !== (target.Year || "");
+    const genreTyped = entry.genre !== (row.Genre || "");
     Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
                          Year: entry.year, Added: entry.added, Genre: entry.genre });
+    if ((yearTyped || genreTyped) && row["Details From"] === "musicbrainz") row["Details From"] = "manual";   // your edits win
     if (linkChanged) {                       // new link: cover, runtime (and year, unless typed) are refetched
       row.Cover = ""; row.Runtime = ""; row["Artist Link"] = "";
+      row["Details From"] = ""; row["MB Checked"] = "";
       if (!yearTyped) row.Year = "";
+      if (!genreTyped) row.Genre = "";
     }
     const updated = toCSV(header, rows);
     if (updated === text) return { rows, unchanged: true };

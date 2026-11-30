@@ -31,11 +31,25 @@ Both ways:
 - **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben`.
 - **Duplicates:** an artist and album pair that's already on the list is not added.
 
-## Release year, runtime and date added
+## Release year, runtime, genre and date added
 
-- **Year and Runtime** are looked up on Spotify automatically for every album with a Spotify link. This happens when albums are added and whenever `albums.csv` changes. To fill in any that are missing, go to **Actions → Fill album covers → Run workflow**. For albums that aren't on Spotify, you can type the year in the edit pop-up.
-- **Added** is set to today's date when an album is added. To set or fix it for older picks, use the **Date Added** field in the edit pop-up (✏️).
-- **On the dashboard:** a *Picks by decade* chart (click a decade to filter), the total hours of music, and a sortable **Added** column.
+These are filled in automatically by **Fill album covers**, which also runs whenever albums are added. You can start it by hand from **Actions**.
+
+1. **Spotify (main source):** for every album with a Spotify link, it fills in:
+   - the exact release year, runtime and genres
+   - the artist's page link
+   - the official spelling of names
+
+   Each album is handled once. The **Details From** column then says `spotify`.
+2. **MusicBrainz (backup, free, no keys):** fills whatever is still missing, matched by artist and album name:
+   - Bandcamp albums
+   - albums Spotify hasn't reached yet, for example while it's rate-limiting
+   - genres Spotify didn't have
+
+   Each album is tried once (see **MB Checked**). When Spotify later handles an album, its data replaces MusicBrainz's.
+3. **Your edits always win:** a year or genre you type in the edit pop-up (✏️) is never overwritten.
+
+**Added** is set to today's date when an album is added. You can change it in the edit pop-up.
 
 ## The album wall
 

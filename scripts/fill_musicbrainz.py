@@ -12,6 +12,7 @@ MusicBrainz asks for at most one request per second and a descriptive User-Agent
 """
 import difflib
 import json
+import socket
 import os
 import re
 import sys
@@ -31,6 +32,10 @@ SPOTIFY_ALBUM = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z]+/)?album/
 _last = [0.0]
 
 
+class Unreachable(Exception):
+    """MusicBrainz couldn't be reached or answered with something unexpected."""
+
+
 def get(path: str, **params) -> dict:
     params["fmt"] = "json"
     url = f"{API}/{path}?{urllib.parse.urlencode(params)}"
@@ -42,7 +47,11 @@ def get(path: str, **params) -> dict:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=25) as r:
-                return json.load(r)
+                raw = r.read()
+            try:
+                return json.loads(raw)
+            except ValueError:
+                raise Unreachable(f"MusicBrainz sent back something that isn't data ({raw[:80]!r}…)")
         except urllib.error.HTTPError as e:
             if e.code in (429, 503):
                 wait_for_retry(e)
@@ -51,11 +60,11 @@ def get(path: str, **params) -> dict:
                 time.sleep(3)
                 continue
             raise
-        except urllib.error.URLError:
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
             if attempt < 3:
                 time.sleep(3)
                 continue
-            raise
+            raise Unreachable(f"couldn't reach MusicBrainz ({getattr(e, 'reason', e)})")
     raise RateLimited("MusicBrainz kept saying it was busy. Nothing was lost — it'll try again next run.")
 
 
@@ -140,7 +149,7 @@ def main() -> int:
             continue                                      # nothing missing
         todo.append((r, from_spotify))
 
-    filled, missed, stopped, lines, processed = 0, [], "", [], 0
+    filled, missed, stopped, lines, processed, trouble, errors = 0, [], "", [], 0, 0, []
     for r, genre_only in todo:
         if time.monotonic() - started > TIME_BUDGET:
             stopped = "Ran out of time for this run — the rest will be tried next time."
@@ -158,8 +167,19 @@ def main() -> int:
             stopped = str(e)
             break
         except urllib.error.HTTPError as e:
-            missed.append(f"{label} (MusicBrainz error {e.code})")
+            errors.append(f"{label}: MusicBrainz error {e.code}")
             continue                                      # not marked checked; try again next run
+        except Unreachable as e:
+            errors.append(f"{label}: {e}")
+            trouble += 1
+            if trouble >= 3:
+                stopped = f"Stopped early: {e}. Nothing was lost — it'll try again next run."
+                break
+            continue
+        except Exception as e:                            # anything unexpected: skip this album, keep going
+            errors.append(f"{label}: {type(e).__name__}: {e}")
+            continue
+        trouble = 0
         got = []
         if not genre_only:
             if not r.get("Year") and year:
@@ -190,6 +210,9 @@ def main() -> int:
             + (f" {stopped}" if stopped else ""))
     if lines:
         summary("".join(f"\n- {line}" for line in lines))
+    if errors:
+        summary(f"\n⚠️ {len(errors)} lookup(s) hit a problem and will be retried next run:"
+                + "".join(f"\n- {e}" for e in errors[:15]))
     if missed:
         summary(f"\nNo match for {len(missed)} (they won't be retried; add details with ✏️ if you like): "
                 + "; ".join(missed))
@@ -197,4 +220,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as e:                               # never fail the whole workflow over the backup source
+        summary(f"### MusicBrainz backup\n\n⚠️ Skipped this time — {type(e).__name__}: {e}")
+        sys.exit(0)

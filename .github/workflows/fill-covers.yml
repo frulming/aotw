@@ -32,6 +32,9 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
         run: python3 scripts/fill_details.py
 
+      - name: Fill any gaps from MusicBrainz (backup)
+        run: python3 scripts/fill_musicbrainz.py
+
       - name: Commit and push
         run: |
           git add albums.csv

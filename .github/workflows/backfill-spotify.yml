@@ -42,6 +42,10 @@ jobs:
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
         run: python3 scripts/fill_details.py
 
+      - name: Fill any gaps from MusicBrainz (backup)
+        if: ${{ !inputs.dry_run }}
+        run: python3 scripts/fill_musicbrainz.py
+
       - name: Commit and push
         if: ${{ !inputs.dry_run }}
         run: |

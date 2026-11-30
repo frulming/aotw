@@ -95,6 +95,18 @@
   body.has-backdrop header .sub, body.has-backdrop .now-pick { color: var(--text); }
   body.has-backdrop { background: var(--bg); }
   body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  /* --- collapsible charts inside the albums card --- */
+  .head-pills { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--input); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .pill-btn:hover { filter: none; border-color: var(--accent); background: var(--row-hover); }
+  .pill-btn[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pill-btn .chev { transition: transform .2s; color: var(--text-2); }
+  .pill-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .charts { margin: 6px 0 18px; padding: 14px 16px 6px; border: 1px solid var(--border); border-radius: 12px;
+    background: color-mix(in srgb, var(--input) 70%, transparent); }
+  @media (max-width: 720px) { .head-pills { order: 3; flex: 1 1 100%; } .head-pills > * { flex: 1 1 auto; justify-content: center; } }
+
   /* --- install button --- */
   .install-btn { align-self: flex-start; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text);
     border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-weight: 600; backdrop-filter: blur(8px); }
@@ -107,7 +119,7 @@
   .mstats-head .sub { color: var(--text-2); font-size: 13px; margin-left: 8px; font-weight: 400; }
   .mstats-close { background: none; border: 1px solid var(--border); color: var(--text-2); border-radius: 999px; padding: 4px 12px; font-weight: 500; font-size: 13px; }
   .mstats-close:hover { filter: none; color: var(--text); border-color: var(--accent); }
-  .mstats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .mstats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
   .stat { background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
   .stat .k { color: var(--text-2); font-size: 12px; margin-bottom: 4px; }
   .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -308,7 +320,6 @@
     .chart-head { flex-wrap: wrap; row-gap: 4px; }
     .chart-head .total { flex: 1 1 100%; }
     .list-head h2 { flex: 1 1 auto; }
-    .playlist-link { order: 3; flex: 1 1 100%; justify-content: center; }
     .table-tools select { flex: 1 1 140px; }
     .view-toggle { flex: 1 1 auto; }
     .view-toggle button { flex: 1; }
@@ -331,7 +342,8 @@
     #sort { flex: 1 1 100%; width: 100%; }
     .vinyl-btn img { width: 64px; height: 64px; }
     .vinyl-plus { width: 24px; height: 24px; font-size: 18px; line-height: 22px; }
-    .tabs [role=tab] { font-size: 15px; padding: 6px 10px; margin-right: 4px; }
+    .tabs [role=tab] { font-size: 15px; padding: 6px 10px; margin-right: 0; }
+    .tabs [role=tab]:first-child { margin-left: -10px; }
 
     .cols { height: 140px; gap: 6px; }
     .player { bottom: 8px; }
@@ -348,44 +360,46 @@
   <header>
     <div>
       <h1>Album of the Week</h1>
-      <p class="sub">Every album the band has passed around, and who brought it.</p>
       <p class="now-pick" id="now-pick" hidden></p>
     </div>
     <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
   </header>
 
 
-  <section class="card" aria-label="Charts">
-    <div class="chart-head">
-      <div class="tabs" role="tablist" aria-label="Charts">
-        <button type="button" role="tab" id="tab-btn-members" data-tab="members" aria-controls="tab-members" aria-selected="true">Albums per band member</button>
-        <button type="button" role="tab" id="tab-btn-decades" data-tab="decades" aria-controls="tab-decades" aria-selected="false" hidden>Picks by decade</button>
-      </div>
-      <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
-    </div>
-    <div role="tabpanel" id="tab-members" aria-labelledby="tab-btn-members">
-      <div class="chart" id="chart" role="list"></div>
-      <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
-      <div class="mstats" id="mstats" hidden aria-live="polite"></div>
-    </div>
-    <div role="tabpanel" id="tab-decades" aria-labelledby="tab-btn-decades" hidden>
-      <div class="cols" id="decades" role="list"></div>
-      <p class="hint"><span id="decade-note"></span> · Click a decade to filter the albums.</p>
-    </div>
-    <div class="tooltip" id="tooltip" role="tooltip"></div>
-  </section>
 
   <section class="card" aria-labelledby="list-title">
     <div class="list-head">
       <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
+      <div class="head-pills">
+      <button type="button" class="pill-btn" id="stats-toggle" aria-expanded="false" aria-controls="charts">📊 Albums per band member <span class="chev" aria-hidden="true">▾</span></button>
       <a class="playlist-link" id="playlist-link" href="#" target="_blank" rel="noopener" hidden>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.6-1.1 8-.8 11.1 1.1M7.2 12.3c3-.9 6.6-.6 9.2.9M7.8 15.1c2.4-.7 5.1-.5 7.2.7" stroke="#0b0b0b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
         <span id="playlist-name">Madame du AOTW</span><span class="pl-sub">on Spotify ↗</span>
       </a>
+      </div>
       <button type="button" class="vinyl-btn" id="add-open" aria-label="Add album" title="Add album">
         <img src="vinyl.png" alt="" width="84" height="84">
         <span class="vinyl-plus" aria-hidden="true">+</span>
       </button>
+    </div>
+    <div class="charts" id="charts" hidden>
+      <div class="chart-head">
+        <div class="tabs" role="tablist" aria-label="Charts">
+          <button type="button" role="tab" id="tab-btn-members" data-tab="members" aria-controls="tab-members" aria-selected="true">By member</button>
+          <button type="button" role="tab" id="tab-btn-decades" data-tab="decades" aria-controls="tab-decades" aria-selected="false" hidden>By decade</button>
+        </div>
+        <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
+      </div>
+      <div role="tabpanel" id="tab-members" aria-labelledby="tab-btn-members">
+        <div class="chart" id="chart" role="list"></div>
+        <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
+        <div class="mstats" id="mstats" hidden aria-live="polite"></div>
+      </div>
+      <div role="tabpanel" id="tab-decades" aria-labelledby="tab-btn-decades" hidden>
+        <div class="cols" id="decades" role="list"></div>
+        <p class="hint"><span id="decade-note"></span> · Click a decade to filter the albums.</p>
+      </div>
+      <div class="tooltip" id="tooltip" role="tooltip"></div>
     </div>
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
@@ -1222,6 +1236,15 @@ refreshConnectUI();
 showTab(activeTab);
 $("player-close").addEventListener("click", closePlayer);
 
+// "Albums per band member" button: opens/closes the charts panel (remembered per browser).
+function setCharts(open, remember = true) {
+  $("charts").hidden = !open;
+  $("stats-toggle").setAttribute("aria-expanded", String(open));
+  if (remember) try { localStorage.setItem("aotw-charts", open ? "open" : "closed"); } catch {}
+}
+$("stats-toggle").addEventListener("click", () => setCharts($("charts").hidden));
+try { if (localStorage.getItem("aotw-charts") === "open") setCharts(true, false); } catch {}
+
 // "Install app" button (Chrome, Edge, Android). On iPhone/iPad: Share → Add to Home Screen.
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; $("install-btn").hidden = false; });
@@ -1236,6 +1259,7 @@ $("now-pick").addEventListener("click", e => {
   const who = e.target.closest("button.who");
   if (!who) return;
   $("member-filter").value = who.dataset.member;
+  setCharts(true); showTab("members", true);
   renderAll(false);
   document.querySelector(".list-head").scrollIntoView({ behavior: "smooth", block: "start" });
 });

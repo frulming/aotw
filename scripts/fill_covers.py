@@ -4,7 +4,6 @@ Uses Spotify's public oEmbed endpoint (no API keys needed) to get each album's
 cover image URL. Rows that already have a cover, or that have no exact Spotify
 album link, are left alone. Writes changed=true/false to GITHUB_OUTPUT.
 """
-import csv
 import json
 import os
 import re
@@ -13,6 +12,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from csvutil import read_albums, write_albums  # noqa: E402
 
 CSV_PATH = "albums.csv"
 ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(intl-[a-z]+/)?album/[A-Za-z0-9]+")
@@ -67,13 +69,7 @@ def cover_for(link: str) -> str:
 
 
 def main() -> int:
-    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        fields = list(reader.fieldnames or [])
-        rows = list(reader)
-    for col in ("Spotify", "Cover"):
-        if col not in fields:
-            fields.append(col)
+    fields, rows = read_albums()
 
     filled, failed = 0, []
     for r in rows:
@@ -96,10 +92,7 @@ def main() -> int:
             failed.append(f"{r['Artist']} – {r['Album Name']}" + (f" ({why})" if why else ""))
 
     if filled:
-        with open(CSV_PATH, "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n", restval="")
-            w.writeheader()
-            w.writerows({k: (v or "") for k, v in r.items() if k in fields} for r in rows)
+        write_albums(fields, rows)
 
     msg = f"Covers added: {filled}" + (f" · couldn't get a cover for {len(failed)}: " + "; ".join(failed) if failed else "")
     if any("Bandcamp" in f for f in failed):

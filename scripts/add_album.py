@@ -4,12 +4,13 @@ Reads the issue body from the ISSUE_BODY environment variable, writes the
 result to GITHUB_OUTPUT (added=true/false, message=...), and never crashes on
 bad input so the workflow can always reply on the issue.
 """
-import csv
 import os
 import re
 import sys
 
-CSV_PATH = "albums.csv"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from csvutil import read_albums, today, write_albums  # noqa: E402
+
 FIELDS = {"artist": "Artist", "album name": "Album Name", "band member": "Band Member"}
 OPTIONAL = {"spotify link": "Spotify"}
 SPOTIFY_RE = re.compile(r"^https://(open\.spotify\.com/|spotify\.link/|[a-z0-9-]+\.bandcamp\.com/(album|track)/)", re.I)
@@ -57,9 +58,7 @@ def main() -> int:
         return 0
     spotify = spotify.split("?")[0]
 
-    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
-        text = fh.read()
-    rows = list(csv.DictReader(text.splitlines()))
+    fields, rows = read_albums()
 
     # Reuse the existing spelling of a band member's name ("ben" -> "Ben")
     # so the dashboard counts don't split one person into two.
@@ -73,19 +72,14 @@ def main() -> int:
                                 f"(suggested by {r['Band Member']}), so nothing was added.", title)
             return 0
 
-    # Add a Spotify column to the header the first time it's needed.
-    header, _, rest = text.rstrip("\n").partition("\n")
-    if "Spotify" not in [h.strip() for h in next(csv.reader([header]))]:
-        header += ",Spotify"
-    with open(CSV_PATH, "w", encoding="utf-8", newline="") as fh:
-        fh.write(header + ("\n" + rest if rest else "") + "\n")
-        csv.writer(fh, lineterminator="\n").writerow(
-            [entry["Artist"], entry["Album Name"], entry["Band Member"], spotify])
+    rows.append({"Artist": entry["Artist"], "Album Name": entry["Album Name"],
+                 "Band Member": entry["Band Member"], "Spotify": spotify, "Added": today()})
+    write_albums(fields, rows)
 
     new_member = entry["Band Member"].lower() not in known
     note = " (new band member!)" if new_member else ""
     write_output(True, f"Added **{entry['Album Name']}** by {entry['Artist']}, "
-                       f"suggested by {entry['Band Member']}{note}. Album #{len(rows) + 1}.", title)
+                       f"suggested by {entry['Band Member']}{note}. Album #{len(rows)}.", title)
     return 0
 
 

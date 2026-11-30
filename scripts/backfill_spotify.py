@@ -19,6 +19,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from csvutil import read_albums, write_albums  # noqa: E402
+
 CSV_PATH = "albums.csv"
 COLUMNS = ["Artist", "Album Name", "Band Member", "Spotify"]
 SUMMARY = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -160,12 +163,7 @@ def main() -> int:
         summary(f"❌ **Spotify rejected the keys** ({e.code}). Double-check the Client ID and Client Secret secrets.")
         return 1
 
-    with open(CSV_PATH, encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        fields = list(reader.fieldnames or [])
-        rows = list(reader)
-    if "Spotify" not in fields:
-        fields.append("Spotify")
+    fields, rows = read_albums()
     for r in rows:
         r.setdefault("Spotify", "")
         r["Spotify"] = (r.get("Spotify") or "").strip()
@@ -188,10 +186,7 @@ def main() -> int:
         return 1
 
     if not dry and filled:
-        with open(CSV_PATH, "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore", lineterminator="\n", restval="")
-            w.writeheader()
-            w.writerows({k: (v or "") for k, v in r.items() if k in fields} for r in rows)
+        write_albums(fields, rows)
 
     mode = "Preview only — nothing was saved." if dry else "Saved to albums.csv."
     summary(f"## Spotify backfill\n\n{mode}\n\n"

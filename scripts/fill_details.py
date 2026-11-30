@@ -1,0 +1,117 @@
+"""Fill the Year and Runtime columns from Spotify for albums with a Spotify link.
+
+- Year    = the album's release year (e.g. 2016)
+- Runtime = total length in minutes (e.g. 41)
+
+Only empty cells are filled; anything already there (including values you typed
+yourself) is left alone. Needs SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET; if
+they're missing the script does nothing. Writes changed=true/false to GITHUB_OUTPUT.
+"""
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from csvutil import read_albums, write_albums  # noqa: E402
+
+ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z]+/)?album/([A-Za-z0-9]+)")
+
+
+def output(changed: bool, msg: str) -> None:
+    print(msg)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write(f"### Release year & runtime\n\n{msg}\n")
+    with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as fh:
+        fh.write(f"changed={'true' if changed else 'false'}\n")
+
+
+def get_token(cid: str, secret: str) -> str:
+    auth = base64.b64encode(f"{cid}:{secret}".encode()).decode()
+    req = urllib.request.Request("https://accounts.spotify.com/api/token", data=b"grant_type=client_credentials",
+                                 headers={"Authorization": f"Basic {auth}",
+                                          "Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)["access_token"]
+
+
+def get(token: str, url: str) -> dict:
+    for attempt in range(5):
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                time.sleep(int(e.headers.get("Retry-After", "3")) + 1)
+                continue
+            if e.code >= 500 and attempt < 4:
+                time.sleep(2)
+                continue
+            raise
+    raise RuntimeError("Spotify kept rate-limiting")
+
+
+def album_details(token: str, album_id: str):
+    album = get(token, f"https://api.spotify.com/v1/albums/{album_id}")
+    year = (album.get("release_date") or "")[:4]
+    page = album.get("tracks") or {}
+    ms = sum((t or {}).get("duration_ms", 0) for t in page.get("items", []))
+    nxt = page.get("next")
+    while nxt:
+        page = get(token, nxt)
+        ms += sum((t or {}).get("duration_ms", 0) for t in page.get("items", []))
+        nxt = page.get("next")
+    runtime = str(round(ms / 60000)) if ms else ""
+    return (year if re.fullmatch(r"\d{4}", year) else ""), runtime
+
+
+def main() -> int:
+    cid, secret = os.environ.get("SPOTIFY_CLIENT_ID", ""), os.environ.get("SPOTIFY_CLIENT_SECRET", "")
+    if not cid or not secret:
+        output(False, "Skipped — Spotify keys aren't set up (SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET).")
+        return 0
+    try:
+        token = get_token(cid, secret)
+    except urllib.error.HTTPError as e:
+        output(False, f"Skipped — Spotify rejected the app keys ({e.code}).")
+        return 0
+
+    fields, rows = read_albums()
+    filled, failed = 0, []
+    for r in rows:
+        m = ALBUM_RE.match(r.get("Spotify", ""))
+        if not m or (r.get("Year") and r.get("Runtime")):
+            continue
+        try:
+            year, runtime = album_details(token, m.group(1))
+        except urllib.error.HTTPError as e:
+            failed.append(f"{r['Artist']} – {r['Album Name']} ({e.code})")
+            continue
+        changed = False
+        if not r.get("Year") and year:
+            r["Year"] = year; changed = True
+        if not r.get("Runtime") and runtime:
+            r["Runtime"] = runtime; changed = True
+        if changed:
+            filled += 1
+            print(f"{r['Artist']} – {r['Album Name']}: {year} · {runtime} min")
+        time.sleep(0.1)
+
+    if filled:
+        write_albums(fields, rows)
+    msg = f"Filled release year / runtime for {filled} album(s)."
+    if failed:
+        msg += f" Couldn't look up {len(failed)}: " + "; ".join(failed)
+    output(bool(filled), msg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

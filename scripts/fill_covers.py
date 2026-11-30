@@ -20,17 +20,33 @@ BANDCAMP_RE = re.compile(r"^https://[a-z0-9-]+\.bandcamp\.com/(album|track)/", r
 OG_IMAGE_RE = re.compile(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', re.I)
 
 
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/131.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+WHY = {}   # album link -> reason a cover couldn't be fetched (shown in the run summary)
+
+
 def bandcamp_cover(link: str) -> str:
     """Bandcamp has no oEmbed for covers, so read the album page's og:image tag."""
     try:
-        req = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0 (album-of-the-week)"})
+        req = urllib.request.Request(link, headers=BROWSER_HEADERS)
         with urllib.request.urlopen(req, timeout=20) as r:
-            html = r.read(400_000).decode("utf-8", errors="replace")
-    except (urllib.error.URLError, TimeoutError):
+            html = r.read(600_000).decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        WHY[link] = f"Bandcamp refused the request (HTTP {e.code})"
+        return ""
+    except (urllib.error.URLError, TimeoutError) as e:
+        WHY[link] = f"couldn't reach Bandcamp ({e})"
         return ""
     m = OG_IMAGE_RE.search(html)
     url = m.group(1) if m else ""
-    return url if re.match(r"^https://[a-z0-9.-]*bcbits\.com/", url) else ""
+    if not re.match(r"^https://[a-z0-9.-]*bcbits\.com/", url):
+        WHY[link] = "no cover image found on the Bandcamp page"
+        return ""
+    return url
 
 
 def cover_for(link: str) -> str:
@@ -76,7 +92,8 @@ def main() -> int:
             filled += 1
             print(f"cover: {r['Artist']} – {r['Album Name']}")
         else:
-            failed.append(f"{r['Artist']} – {r['Album Name']}")
+            why = WHY.get(link)
+            failed.append(f"{r['Artist']} – {r['Album Name']}" + (f" ({why})" if why else ""))
 
     if filled:
         with open(CSV_PATH, "w", encoding="utf-8", newline="") as fh:
@@ -85,6 +102,9 @@ def main() -> int:
             w.writerows({k: (v or "") for k, v in r.items() if k in fields} for r in rows)
 
     msg = f"Covers added: {filled}" + (f" · couldn't get a cover for {len(failed)}: " + "; ".join(failed) if failed else "")
+    if any("Bandcamp" in f for f in failed):
+        msg += ("\n\nTip: if Bandcamp keeps refusing, open the album page, right-click the cover → Copy Image Address, "
+                "and paste it at the end of that album's line in albums.csv.")
     print(msg)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:

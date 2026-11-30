@@ -713,12 +713,11 @@ function renderMemberStats() {
   const avgYear = withYear.length ? Math.round(withYear.reduce((t, a) => t + yearOf(a), 0) / withYear.length) : null;
   const dec = new Map(); withYear.forEach(a => dec.set(decadeOf(a), (dec.get(decadeOf(a)) || 0) + 1));
   const fav = [...dec.entries()].sort((a, b) => b[1] - a[1])[0];
-  const rank = counts().findIndex(([n]) => n === who) + 1;
   const t = (k, v, d = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d" title="${esc(d)}">${esc(d)}</div>` : ""}</div>`;
   const dash = "—";
   box.innerHTML = `
     <div class="mstats-head">
-      <h3>${esc(who)}<span class="sub">#${rank} of ${counts().length} pickers</span></h3>
+      <h3>${esc(who)}</h3>
       <button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>
     </div>
     <div class="mstats-grid">

@@ -98,6 +98,8 @@
   body.playing main { padding-bottom: 200px; }
   body.playing .toast { bottom: 184px; }
   .cover.none { display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 28px; opacity: .6; }
+  .src { display: inline-flex; flex: 0 0 auto; margin-left: -6px; opacity: .9; }
+  .src svg { display: block; }
   td a.album { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
   td a.album:hover { color: var(--accent); border-bottom-color: var(--accent); }
   td a.album .ext { color: var(--text-2); font-size: 11px; margin-left: 4px; }
@@ -379,6 +381,15 @@ function closePlayer() {
   document.querySelectorAll("button.play.now").forEach(b => b.classList.remove("now"));
 }
 
+// Small source icons shown after the album title (only for albums with an exact link).
+const SOURCE_ICONS = {
+  spotify: `<span class="src" title="On Spotify" aria-label="On Spotify" role="img"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">` +
+    `<circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.2 9.2c3.8-1.15 8.4-.8 11.6 1.15M6.9 12.4c3.1-.95 6.9-.65 9.6.95M7.6 15.4c2.5-.75 5.4-.55 7.6.75" ` +
+    `stroke="#000" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></span>`,
+  bandcamp: `<span class="src" title="On Bandcamp" aria-label="On Bandcamp" role="img"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">` +
+    `<rect width="24" height="24" rx="5" fill="#1DA0C3"/><path d="M3.5 17 L9 7 H20.5 L15 17 Z" fill="#fff"/></svg></span>`,
+};
+
 function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
   const href = esc(spotifyUrl(a));
@@ -390,8 +401,11 @@ function albumLink(a) {
   const left = id
     ? `<button type="button" class="play${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${cover}<span class="play-icon" aria-hidden="true">▶</span></button>`
     : `<a href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${cover}</a>`;
+  const link = (a.Spotify || "").trim();
+  const src = BANDCAMP_RE.test(link) ? SOURCE_ICONS.bandcamp
+    : /^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link) ? SOURCE_ICONS.spotify : "";
   return `<div class="album-cell">${left}` +
-    `<a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a></div>`;
+    `<a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a>${src}</div>`;
 }
 
 function renderTable() {

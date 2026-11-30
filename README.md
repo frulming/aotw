@@ -37,9 +37,9 @@ Both ways:
 - **Added** is set to today's date when an album is added. To set or fix it for older picks, use the **Date Added** field in the edit pop-up (✏️).
 - **On the dashboard:** a *Picks by decade* chart (click a decade to filter), the total hours of music, and a sortable **Added** column.
 
-## Views
+## The album wall
 
-Switch between **List** and **Wall** (a grid of covers) above the album list. Your choice is remembered in each browser. On phones, the list shows each album as a compact card.
+Albums show as a wall of covers. Click a cover to play it, and use the sort menu to change the order: newest pick, oldest pick, artist, album, date added or release year. In a browser connected with your GitHub token, hovering over a cover shows a ✏️ with **Edit** and **Delete**. Delete needs a second click to confirm. The charts at the top have two tabs: **Albums per band member** and **Picks by decade**. To add an album, click the vinyl record.
 
 ## Spotify playlist: Madame du AOTW
 

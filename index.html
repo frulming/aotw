@@ -28,6 +28,61 @@
   h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: 16px; margin: 0 0 4px; }
   .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
+
+  /* --- chart tabs --- */
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tabs [role=tab] { background: none; border: 0; border-radius: 8px; color: var(--text-2); font-size: 16px; font-weight: 600;
+    padding: 6px 12px; margin-left: -12px; margin-right: 12px; }
+  .tabs [role=tab]:hover { filter: none; color: var(--text); }
+  .tabs [role=tab][aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+  .tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* --- vinyl add button --- */
+  .vinyl-btn { position: relative; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; line-height: 0;
+    filter: drop-shadow(0 0 1px rgba(255,255,255,.35)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+  .vinyl-btn:hover { filter: drop-shadow(0 0 1px rgba(255,255,255,.5)) drop-shadow(0 10px 20px rgba(0,0,0,.55)); }
+  .vinyl-btn img { display: block; width: 84px; height: 84px; transition: transform .6s cubic-bezier(.2,.7,.2,1); }
+  .vinyl-btn:hover img, .vinyl-btn:focus-visible img { transform: rotate(200deg); }
+  .vinyl-btn:active img { transform: rotate(240deg) scale(.96); }
+  .vinyl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .vinyl-plus { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--btn);
+    color: #fff; font-size: 22px; font-weight: 600; line-height: 28px; text-align: center; border: 2px solid var(--surface);
+    box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  @media (prefers-reduced-motion: reduce) { .vinyl-btn img { transition: none; } .vinyl-btn:hover img { transform: none; } }
+  @media (prefers-color-scheme: light) { .vinyl-btn { filter: drop-shadow(0 6px 12px rgba(0,0,0,.3)); } }
+
+  /* --- tile edit/delete --- */
+  .tile { position: relative; }
+  .tile-tools { position: absolute; top: 8px; right: 8px; z-index: 3; }
+  .tile-edit { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0; font-size: 15px; line-height: 34px;
+    background: rgba(0,0,0,.6); color: #fff; opacity: 0; transition: opacity .12s; backdrop-filter: blur(4px); }
+  .tile:hover .tile-edit, .tile-edit:focus-visible, .tile.menu-open .tile-edit { opacity: 1; }
+  .tile-edit:hover { filter: none; background: rgba(0,0,0,.8); }
+  @media (hover: none) { .tile-edit { opacity: .9; width: 30px; height: 30px; line-height: 30px; font-size: 13px; } }
+  .tile-menu.flip { right: auto; left: 0; }
+  .tile-menu { position: absolute; top: 40px; right: 0; min-width: 190px; padding: 6px; border-radius: 10px; background: var(--surface);
+    border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; }
+  .tile-menu button { background: none; border: 0; color: var(--text); text-align: left; font-weight: 500; font-size: 14px;
+    padding: 9px 12px; border-radius: 6px; white-space: nowrap; }
+  .tile-menu button:hover, .tile-menu button:focus-visible { filter: none; background: var(--row-hover); outline: none; }
+  .tile-menu .menu-del { color: #dc3c3d; }
+  .tile-menu .menu-del.armed { background: #dc3c3d; color: #fff; font-weight: 600; }
+  #sort { flex: 0 0 auto; width: auto; }
+  /* --- newest-cover backdrop --- */
+  .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
+  .backdrop.on { opacity: 1; }
+  .backdrop::before { content: ""; position: absolute; inset: -80px; background-image: var(--cover-url); background-size: cover;
+    background-position: center; filter: blur(60px) saturate(1.35); transform: scale(1.1); }
+  .backdrop::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(17,17,17,.55) 0%, rgba(17,17,17,.78) 45%, rgba(17,17,17,.92) 100%); }
+  @media (prefers-color-scheme: light) {
+    .backdrop::after { background: linear-gradient(180deg, rgba(246,246,244,.55) 0%, rgba(246,246,244,.8) 45%, rgba(246,246,244,.93) 100%); }
+  }
+  body.has-backdrop { background: var(--bg); }
+  body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .now-pick { color: var(--text-2); font-size: 13px; margin: 6px 0 0; }
+  .now-pick b { color: var(--text); font-weight: 600; }
+  @media (prefers-reduced-transparency: reduce) { .backdrop { display: none; } }
   .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
 
   /* Bar chart */
@@ -231,6 +286,10 @@
     td.actions { position: absolute; top: 10px; right: 0; width: auto; padding: 0; }
     button.edit, button.del { opacity: .75; }
     .wall { grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
+    #sort { flex: 1 1 100%; width: 100%; }
+    .vinyl-btn img { width: 64px; height: 64px; }
+    .vinyl-plus { width: 24px; height: 24px; font-size: 18px; line-height: 22px; }
+    .tabs [role=tab] { font-size: 15px; padding: 6px 10px; margin-right: 4px; }
 
     .cols { height: 140px; gap: 6px; }
     .player { bottom: 8px; }
@@ -248,27 +307,28 @@
     <div>
       <h1>Album of the Week</h1>
       <p class="sub">Every album the band has passed around, and who brought it.</p>
+      <p class="now-pick" id="now-pick" hidden></p>
     </div>
   </header>
 
 
-  <section class="card" aria-labelledby="chart-title">
+  <section class="card" aria-label="Charts">
     <div class="chart-head">
-      <h2 id="chart-title">Albums per band member</h2>
+      <div class="tabs" role="tablist" aria-label="Charts">
+        <button type="button" role="tab" id="tab-btn-members" data-tab="members" aria-controls="tab-members" aria-selected="true">Albums per band member</button>
+        <button type="button" role="tab" id="tab-btn-decades" data-tab="decades" aria-controls="tab-decades" aria-selected="false" hidden>Picks by decade</button>
+      </div>
       <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
     </div>
-    <div class="chart" id="chart" role="list"></div>
-    <div class="tooltip" id="tooltip" role="tooltip"></div>
-    <p class="hint">Click a bar to filter the album list to that person.</p>
-  </section>
-
-  <section class="card" id="decade-card" aria-labelledby="decade-title" hidden>
-    <div class="chart-head">
-      <h2 id="decade-title">Picks by decade</h2>
-      <div class="total" id="decade-note"></div>
+    <div role="tabpanel" id="tab-members" aria-labelledby="tab-btn-members">
+      <div class="chart" id="chart" role="list"></div>
+      <p class="hint">Click a bar to filter the albums to that person.</p>
     </div>
-    <div class="cols" id="decades" role="list"></div>
-    <p class="hint">Click a decade to filter the album list.</p>
+    <div role="tabpanel" id="tab-decades" aria-labelledby="tab-btn-decades" hidden>
+      <div class="cols" id="decades" role="list"></div>
+      <p class="hint"><span id="decade-note"></span> · Click a decade to filter the albums.</p>
+    </div>
+    <div class="tooltip" id="tooltip" role="tooltip"></div>
   </section>
 
   <section class="card" aria-labelledby="list-title">
@@ -278,38 +338,33 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.6-1.1 8-.8 11.1 1.1M7.2 12.3c3-.9 6.6-.6 9.2.9M7.8 15.1c2.4-.7 5.1-.5 7.2.7" stroke="#0b0b0b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
         <span id="playlist-name">Madame du AOTW</span><span class="pl-sub">on Spotify ↗</span>
       </a>
-      <button type="button" class="record-btn" id="add-open" aria-label="Add album" title="Add album">
-        <img src="add-album.png" alt="" width="109" height="72">
-        <span class="record-label"><b>+</b>Add album</span>
+      <button type="button" class="vinyl-btn" id="add-open" aria-label="Add album" title="Add album">
+        <img src="vinyl.png" alt="" width="84" height="84">
+        <span class="vinyl-plus" aria-hidden="true">+</span>
       </button>
     </div>
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
       <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
       <button type="button" class="pill" id="decade-pill" hidden title="Clear decade filter"></button>
-      <div class="view-toggle" role="group" aria-label="View">
-        <button type="button" data-view="list" aria-pressed="true">☰ List</button>
-        <button type="button" data-view="wall" aria-pressed="false">▦ Wall</button>
-      </div>
+      <select id="sort" aria-label="Sort albums">
+        <option value="#:-1">Newest pick first</option>
+        <option value="#:1">Oldest pick first</option>
+        <option value="Added:-1">Recently added (date)</option>
+        <option value="Artist:1">Artist A–Z</option>
+        <option value="Album Name:1">Album A–Z</option>
+        <option value="Year:-1">Release year (newest)</option>
+        <option value="Year:1">Release year (oldest)</option>
+      </select>
     </div>
-    <table>
-      <thead><tr>
-        <th data-key="#">#<span class="arrow"></span></th>
-        <th data-key="Artist">Artist <span class="arrow"></span></th>
-        <th data-key="Album Name">Album <span class="arrow"></span></th>
-        <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
-        <th data-key="Added">Added <span class="arrow"></span></th>
-        <th class="actions" aria-label="Actions"></th>
-      </tr></thead>
-      <tbody id="rows"><tr><td colspan="6">Loading…</td></tr></tbody>
-    </table>
-    <div class="wall" id="wall" hidden></div>
+    <div class="wall" id="wall"><p class="count">Loading…</p></div>
   </section>
 </main>
 <div class="player" id="player" hidden>
   <iframe id="player-frame" src="about:blank" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
   <button type="button" class="player-close" id="player-close" aria-label="Close player" title="Close player">✕</button>
 </div>
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="add-dialog" aria-labelledby="add-title">
@@ -355,6 +410,10 @@ const REPO_OVERRIDE = "";
 // Spotify player: clicking an album cover plays it in a player docked at the bottom.
 // Don't like it? Change true to false and the player (and the ▶ on covers) goes away.
 const SHOW_PLAYER = true;
+
+// Page backdrop: a blurred copy of the newest pick's cover behind everything.
+// Don't like it? Change true to false.
+const SHOW_BACKDROP = true;
 
 function detectRepo() {
   if (REPO_OVERRIDE) return REPO_OVERRIDE;
@@ -405,8 +464,11 @@ function csvHeader(text) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let albums = [], sortKey = "#", sortDir = -1; // newest first
 let decadeFilter = "";      // e.g. "1970" while a decade bar is selected
-let view = "list";          // "list" or "wall"
-try { if (localStorage.getItem("aotw-view") === "wall") view = "wall"; } catch {}
+let activeTab = "members";  // which chart tab is showing
+try {
+  const sv = localStorage.getItem("aotw-sort"); if (sv) { const [k, d] = sv.split(":"); sortKey = k; sortDir = +d || -1; }
+  if (localStorage.getItem("aotw-tab") === "decades") activeTab = "decades";
+} catch {}
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtDate(iso) {
@@ -433,7 +495,31 @@ function counts() {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+function renderBackdrop() {
+  const newest = albums.length ? albums.reduce((a, b) => (b["#"] > a["#"] ? b : a)) : null;
+  if (newest) {
+    $("now-pick").innerHTML = `Latest pick: <b>${esc(newest["Album Name"])}</b> by ${esc(newest.Artist)} · chosen by ${esc(newest["Band Member"])}`;
+    $("now-pick").hidden = false;
+  }
+  if (!SHOW_BACKDROP) return;
+  const ok = a => /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim());
+  const pick = [...albums].sort((a, b) => b["#"] - a["#"]).find(ok);
+  const bd = $("backdrop");
+  if (!pick) { bd.classList.remove("on"); document.body.classList.remove("has-backdrop"); return; }
+  const url = pick.Cover.trim();
+  if (bd.dataset.url === url) return;
+  const img = new Image();
+  img.onload = () => {
+    bd.style.setProperty("--cover-url", `url("${url.replace(/"/g, "%22")}")`);
+    bd.dataset.url = url;
+    bd.classList.add("on");
+    document.body.classList.add("has-backdrop");
+  };
+  img.src = url;
+}
+
 function renderTiles(c) {
+  renderBackdrop();
   $("t-total").textContent = albums.length;
   const mins = albums.reduce((t, a) => t + (/^\d+$/.test(a.Runtime || "") ? +a.Runtime : 0), 0);
   $("t-hours").hidden = !mins;
@@ -444,13 +530,14 @@ function renderTiles(c) {
 function renderDecades() {
   const m = new Map();
   albums.forEach(a => { const d = decadeOf(a); if (d) m.set(d, (m.get(d) || 0) + 1); });
-  $("decade-card").hidden = !m.size;
-  if (!m.size) return;
+  $("tab-btn-decades").hidden = !m.size;
+  if (!m.size) { showTab(activeTab); return; }
   const ds = [...m.keys()].map(Number), lo = Math.min(...ds), hi = Math.max(...ds);
   const all = []; for (let d = lo; d <= hi; d += 10) all.push([String(d), m.get(String(d)) || 0]);
   const max = Math.max(...all.map(x => x[1])), known = [...m.values()].reduce((a, b) => a + b, 0);
   const top = all.reduce((a, b) => b[1] > a[1] ? b : a);
   $("decade-note").textContent = `Most picks from the ${top[0]}s`;
+  showTab(activeTab);
   $("decades").innerHTML = all.map(([d, n]) => {
     const cls = decadeFilter ? (decadeFilter === d ? " active" : " dim") : "";
     const label = `${d}s: ${n} album${n === 1 ? "" : "s"} (${Math.round(n / known * 100)}%)`;
@@ -569,7 +656,13 @@ function renderWall(list) {
     const art = id
       ? `<button type="button" class="play tile-art${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${coverHTML(a, 300)}<span class="play-icon" aria-hidden="true">▶</span></button>`
       : `<a class="tile-art" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(a["Album Name"])}">${coverHTML(a, 300)}</a>`;
-    return `<figure class="tile">${art}<figcaption>
+    const tools = canEdit() ? `<div class="tile-tools">
+        <button type="button" class="tile-edit" data-n="${a["#"]}" aria-label="Edit or delete ${esc(a["Album Name"])}" aria-haspopup="true" aria-expanded="false" title="Edit / delete">✏️</button>
+        <div class="tile-menu" role="menu" hidden>
+          <button type="button" role="menuitem" class="menu-edit" data-n="${a["#"]}">✏️ Edit</button>
+          <button type="button" role="menuitem" class="menu-del" data-n="${a["#"]}">🗑 Delete</button>
+        </div></div>` : "";
+    return `<figure class="tile">${art}${tools}<figcaption>
         <a class="tile-title" href="${href}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
         <span class="tile-artist">${esc(a.Artist)}</span>
         <span class="tile-meta">${esc(a["Band Member"])}${meta ? " · " + meta : ""}</span>
@@ -582,30 +675,31 @@ function renderTable() {
   let list = albums.filter(a => (!m || a["Band Member"] === m) && (!decadeFilter || decadeOf(a) === decadeFilter) &&
     (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
   list.sort((a, b) => {
-    const x = a[sortKey], y = b[sortKey];
-    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base" })) * sortDir;
+    const x = a[sortKey] ?? "", y = b[sortKey] ?? "";
+    if (x === "" && y !== "") return 1;           // albums without a date/year always go last
+    if (y === "" && x !== "") return -1;
+    if (x === y) return (b["#"] - a["#"]);       // ties: newest pick first
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base", numeric: true })) * sortDir;
   });
-  document.querySelectorAll("th[data-key]").forEach(th =>
-    th.querySelector(".arrow").textContent = th.dataset.key === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : "");
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
   $("decade-pill").hidden = !decadeFilter;
   $("decade-pill").textContent = decadeFilter ? `${decadeFilter}s ✕` : "";
-  $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td class="artist">${esc(a.Artist)}</td>
-      <td class="album-td">${albumLink(a)}</td><td class="member">${esc(a["Band Member"])}</td>
-      <td class="added">${fmtDate(a.Added) || '<span class="dash">—</span>'}</td>
-      <td class="actions">${canEdit() ? `<button type="button" class="edit" data-n="${a["#"]}" aria-label="Edit ${esc(a["Album Name"])}" title="Edit">✏️</button><button type="button" class="del" data-n="${a["#"]}" aria-label="Delete ${esc(a["Album Name"])}" title="Delete">🗑</button>` : ""}</td></tr>`).join("")
-    : `<tr><td colspan="6" class="count">No albums match.</td></tr>`;
-  document.querySelectorAll("button.del").forEach(btn => btn.addEventListener("click", () => onDelete(btn)));
-  if (view === "wall") renderWall(list);
-  document.querySelector("table").hidden = view === "wall";
-  $("wall").hidden = view !== "wall";
+  renderWall(list);
 }
 
-function setView(v) {
-  view = v;
-  try { localStorage.setItem("aotw-view", v); } catch {}
-  document.querySelectorAll(".view-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
-  renderTable();
+function showTab(t, remember = false) {
+  if (remember) {
+    activeTab = t;
+    try { localStorage.setItem("aotw-tab", t); } catch {}
+  }
+  // Show the chosen tab; fall back to band members (without forgetting the choice) if decades isn't available yet.
+  if (t === "decades" && $("tab-btn-decades").hidden) t = "members";
+  document.querySelectorAll(".tabs [role=tab]").forEach(b => {
+    const on = b.dataset.tab === t;
+    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  });
+  $("tab-members").hidden = t !== "members";
+  $("tab-decades").hidden = t !== "decades";
 }
 
 function renderAll(full = true) {
@@ -630,17 +724,59 @@ $("decades").addEventListener("click", e => {
   renderDecades(); renderTable();
 });
 $("decade-pill").addEventListener("click", () => { decadeFilter = ""; renderDecades(); renderTable(); });
-document.querySelectorAll(".view-toggle button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+document.querySelectorAll(".tabs [role=tab]").forEach(b => {
+  b.addEventListener("click", () => showTab(b.dataset.tab, true));
+  b.addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = [...document.querySelectorAll(".tabs [role=tab]:not([hidden])")];
+    const i = (tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    showTab(tabs[i].dataset.tab, true); tabs[i].focus();
+  });
+});
+$("sort").value = `${sortKey}:${sortDir}`;
+if (!$("sort").value) { sortKey = "#"; sortDir = -1; $("sort").value = "#:-1"; }
+$("sort").addEventListener("change", () => {
+  const [k, d] = $("sort").value.split(":"); sortKey = k; sortDir = +d;
+  try { localStorage.setItem("aotw-sort", $("sort").value); } catch {}
+  renderTable();
+});
+
+function closeMenus(except) {
+  document.querySelectorAll(".tile-menu:not([hidden])").forEach(m => {
+    if (m === except) return;
+    m.hidden = true;
+    const t = m.closest(".tile"); t.classList.remove("menu-open");
+    t.querySelector(".tile-edit").setAttribute("aria-expanded", "false");
+    const del = m.querySelector(".menu-del"); del.classList.remove("armed"); del.textContent = "🗑 Delete"; del.disabled = false;
+  });
+}
 $("wall").addEventListener("click", e => {
+  const pencil = e.target.closest("button.tile-edit");
+  if (pencil) {
+    const menu = pencil.parentElement.querySelector(".tile-menu");
+    closeMenus(menu);
+    menu.hidden = !menu.hidden;
+    pencil.setAttribute("aria-expanded", String(!menu.hidden));
+    pencil.closest(".tile").classList.toggle("menu-open", !menu.hidden);
+    if (!menu.hidden) {
+      // Keep the menu on screen: open it to the right if there isn't room on the left.
+      menu.classList.remove("flip");
+      if (menu.getBoundingClientRect().left < 8) menu.classList.add("flip");
+      menu.querySelector("button").focus();
+    }
+    return;
+  }
+  const ed = e.target.closest("button.menu-edit");
+  if (ed) { closeMenus(); const a = albums.find(x => String(x["#"]) === ed.dataset.n); if (a) openEditDialog(a); return; }
+  const del = e.target.closest("button.menu-del");
+  if (del) { onDelete(del); return; }
   const b = e.target.closest("button.play");
   if (!b) return;
   if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
 });
+document.addEventListener("click", e => { if (!e.target.closest(".tile-tools")) closeMenus(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
 $("member-filter").addEventListener("change", () => renderAll(false));
-document.querySelectorAll("th[data-key]").forEach(th => th.addEventListener("click", () => {
-  if (sortKey === th.dataset.key) sortDir *= -1; else { sortKey = th.dataset.key; sortDir = 1; }
-  renderTable();
-}));
 
 // ---- Saving albums -------------------------------------------------------
 // With a token: the page commits the new row to albums.csv directly (no issue, no title).
@@ -821,10 +957,9 @@ function openEditDialog(a) {
 let armTimer;
 async function onDelete(btn) {
   if (!btn.classList.contains("armed")) {
-    document.querySelectorAll("button.del.armed").forEach(b => { b.classList.remove("armed"); b.textContent = "🗑"; });
-    btn.classList.add("armed"); btn.textContent = "Delete?";
+    btn.classList.add("armed"); btn.textContent = "Click again to delete";
     clearTimeout(armTimer);
-    armTimer = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "🗑"; }, 4000);
+    armTimer = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "🗑 Delete"; }, 4000);
     return;
   }
   clearTimeout(armTimer);
@@ -833,11 +968,12 @@ async function onDelete(btn) {
   btn.disabled = true; btn.textContent = "Deleting…";
   try {
     const res = await removeAlbum(store.get(), a);
+    closeMenus();
     albums = res.rows; renderAll();
     toast(res.missing ? `<b>${esc(a["Album Name"])}</b> was already gone — list refreshed.`
                       : `Deleted <b>${esc(a["Album Name"])}</b> by ${esc(a.Artist)}`);
   } catch (err) {
-    btn.disabled = false; btn.classList.remove("armed"); btn.textContent = "🗑";
+    btn.disabled = false; btn.classList.remove("armed"); btn.textContent = "🗑 Delete";
     toast(`<span style="color:#ff8a8a">${esc(err.message)}</span>`);
   }
 }
@@ -897,14 +1033,7 @@ $("add-form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Add";
 });
 refreshConnectUI();
-document.querySelectorAll(".view-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
-$("rows").addEventListener("click", e => {
-  const ed = e.target.closest("button.edit");
-  if (ed) { const a = albums.find(x => String(x["#"]) === ed.dataset.n); if (a) openEditDialog(a); return; }
-  const b = e.target.closest("button.play");
-  if (!b) return;
-  if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
-});
+showTab(activeTab);
 $("player-close").addEventListener("click", closePlayer);
 $("add-open").addEventListener("click", openAddDialog);
 $("add-close").addEventListener("click", () => $("add-dialog").close());
@@ -937,7 +1066,7 @@ fetch("playlist.json", { cache: "no-store" })
 loadAlbums()
   .then(t => { albums = parseCSV(t); renderAll(); })
   .catch(() => {
-    $("rows").innerHTML = `<tr><td colspan="6" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
+    $("wall").innerHTML = `<p class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</p>`;
   });
 </script>
 </body>

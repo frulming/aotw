@@ -1587,7 +1587,14 @@ fetch("playlist.json", { cache: "no-store" })
   .catch(() => {});
 
 loadAlbums()
-  .then(t => { albums = parseCSV(t); renderAll(); celebrateIfNew(); })
+  .then(t => {
+    albums = parseCSV(t); renderAll();
+    // Add ?spin to the address to preview the turntable with the latest album.
+    if (new URLSearchParams(location.search).has("spin") && albums.length) {
+      const l = albums[albums.length - 1]; markSeen();
+      celebrate({ album: l["Album Name"], artist: l["Artist"], member: l["Band Member"] });
+    } else celebrateIfNew();
+  })
   .catch(() => {
     $("wall").innerHTML = `<p class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</p>`;
   });

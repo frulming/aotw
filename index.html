@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Album of the Week</title>
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" id="favicon">
 <link rel="icon" type="image/png" sizes="192x192" href="vinyl.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -428,6 +428,10 @@ const SHOW_PLAYER = true;
 // Don't like it? Change true to false.
 const SHOW_BACKDROP = true;
 
+// Browser tab icon: the current album of the week's cover (the vinyl shows until it loads).
+// Prefer the vinyl all the time? Change true to false.
+const COVER_FAVICON = true;
+
 function detectRepo() {
   if (REPO_OVERRIDE) return REPO_OVERRIDE;
   const host = location.hostname;
@@ -508,6 +512,32 @@ function counts() {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+let faviconFor = "";
+function setCoverFavicon(coverUrl) {
+  if (!COVER_FAVICON || !coverUrl || faviconFor === coverUrl) return;
+  faviconFor = coverUrl;
+  // Spotify offers a 64px version of every cover, which is ideal for a tab icon.
+  const src = coverUrl.replace(/\/ab67616d00001e02/, "/ab67616d00004851");
+  const link = $("favicon");
+  // The ".ico" fallback would otherwise win in some browsers, so point every icon link at the cover.
+  const point = href => document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = href; l.removeAttribute("sizes"); });
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 64;
+      const x = c.getContext("2d");
+      x.beginPath(); x.roundRect(0, 0, 64, 64, 12); x.clip();
+      x.drawImage(img, 0, 0, 64, 64);
+      point(c.toDataURL("image/png"));                 // rounded corners
+    } catch { point(src); }                            // image can't be drawn → use it as-is
+  };
+  img.onerror = () => {                                // no CORS → load without it and use as-is
+    if (img.crossOrigin) { const plain = new Image(); plain.onload = () => point(src); plain.src = src; }
+  };
+  img.src = src;
+}
+
 function renderBackdrop() {
   const newest = albums.length ? albums.reduce((a, b) => (b["#"] > a["#"] ? b : a)) : null;
   if (newest) {
@@ -515,9 +545,10 @@ function renderBackdrop() {
       ` by ${esc(newest.Artist)} · chosen by <button type="button" class="who" data-member="${esc(newest["Band Member"])}" title="Show ${esc(newest["Band Member"])}’s picks">${esc(newest["Band Member"])}</button>`;
     $("now-pick").hidden = false;
   }
-  if (!SHOW_BACKDROP) return;
   const ok = a => /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim());
   const pick = [...albums].sort((a, b) => b["#"] - a["#"]).find(ok);
+  if (pick) setCoverFavicon(pick.Cover.trim());
+  if (!SHOW_BACKDROP) return;
   const bd = $("backdrop");
   if (!pick) { bd.classList.remove("on"); document.body.classList.remove("has-backdrop"); return; }
   const small = pick.Cover.trim();

@@ -12,7 +12,7 @@ import sys
 CSV_PATH = "albums.csv"
 FIELDS = {"artist": "Artist", "album name": "Album Name", "band member": "Band Member"}
 OPTIONAL = {"spotify link": "Spotify"}
-SPOTIFY_RE = re.compile(r"^https://(open\.spotify\.com|spotify\.link)/")
+SPOTIFY_RE = re.compile(r"^https://(open\.spotify\.com/|spotify\.link/|[a-z0-9-]+\.bandcamp\.com/(album|track)/)", re.I)
 
 
 def parse_issue_body(body: str) -> dict:
@@ -52,7 +52,8 @@ def main() -> int:
         return 0
 
     if spotify and not SPOTIFY_RE.match(spotify):
-        write_output(False, "Couldn't add this one — the Spotify link should start with https://open.spotify.com/", title)
+        write_output(False, "Couldn't add this one — the link should be a Spotify album link (https://open.spotify.com/album/…) "
+                            "or a Bandcamp album link (https://artist.bandcamp.com/album/…).", title)
         return 0
     spotify = spotify.split("?")[0]
 

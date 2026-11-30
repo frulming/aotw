@@ -1,4 +1,4 @@
-"""Fill the Cover column in albums.csv for albums that have an exact Spotify link.
+"""Fill the Cover column in albums.csv for albums with an exact Spotify or Bandcamp link.
 
 Uses Spotify's public oEmbed endpoint (no API keys needed) to get each album's
 cover image URL. Rows that already have a cover, or that have no exact Spotify
@@ -16,6 +16,21 @@ import urllib.request
 
 CSV_PATH = "albums.csv"
 ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(intl-[a-z]+/)?album/[A-Za-z0-9]+")
+BANDCAMP_RE = re.compile(r"^https://[a-z0-9-]+\.bandcamp\.com/(album|track)/", re.I)
+OG_IMAGE_RE = re.compile(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', re.I)
+
+
+def bandcamp_cover(link: str) -> str:
+    """Bandcamp has no oEmbed for covers, so read the album page's og:image tag."""
+    try:
+        req = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0 (album-of-the-week)"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read(400_000).decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError):
+        return ""
+    m = OG_IMAGE_RE.search(html)
+    url = m.group(1) if m else ""
+    return url if re.match(r"^https://[a-z0-9.-]*bcbits\.com/", url) else ""
 
 
 def cover_for(link: str) -> str:
@@ -47,9 +62,14 @@ def main() -> int:
     filled, failed = 0, []
     for r in rows:
         link = (r.get("Spotify") or "").strip()
-        if (r.get("Cover") or "").strip() or not ALBUM_RE.match(link):
+        if (r.get("Cover") or "").strip():
             continue
-        cover = cover_for(link)
+        if ALBUM_RE.match(link):
+            cover = cover_for(link)
+        elif BANDCAMP_RE.match(link):
+            cover = bandcamp_cover(link)
+        else:
+            continue
         time.sleep(0.2)
         if cover:
             r["Cover"] = cover

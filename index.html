@@ -71,8 +71,8 @@
   /* --- newest-cover backdrop --- */
   .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
   .backdrop.on { opacity: 1; }
-  .backdrop::before { content: ""; position: absolute; inset: -24px; background-image: var(--cover-url); background-size: cover;
-    background-position: center 30%; filter: blur(var(--backdrop-blur, 6px)) saturate(1.1); }
+  .backdrop::before { content: ""; position: absolute; inset: 0; background-image: var(--cover-url); background-size: cover;
+    background-position: center 30%; }
   .backdrop::after { content: ""; position: absolute; inset: 0;
     background: linear-gradient(180deg, rgba(17,17,17,.28) 0%, rgba(17,17,17,.5) 35%, rgba(17,17,17,.78) 70%, rgba(17,17,17,.9) 100%); }
   @media (prefers-color-scheme: light) {

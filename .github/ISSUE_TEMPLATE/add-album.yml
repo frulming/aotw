@@ -29,7 +29,7 @@ body:
     id: spotify
     attributes:
       label: Spotify Link
-      description: Optional. In Spotify, open the album → Share → Copy album link. Leave blank and the dashboard links to a Spotify search instead.
+      description: Optional. In Spotify, open the album → Share → Copy album link. Not on Spotify? A Bandcamp album link works too. Leave blank and the dashboard links to a Spotify search instead.
       placeholder: https://open.spotify.com/album/...
     validations:
       required: false

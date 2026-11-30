@@ -31,6 +31,16 @@ Both ways:
 - **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben`.
 - **Duplicates:** an artist and album pair that's already on the list is not added.
 
+## Release year, runtime and date added
+
+- **Year and Runtime** are looked up on Spotify automatically for every album with a Spotify link. This happens when albums are added and whenever `albums.csv` changes. To fill in any that are missing, go to **Actions → Fill album covers → Run workflow**. For albums that aren't on Spotify, you can type the year in the edit pop-up.
+- **Added** is set to today's date when an album is added. To set or fix it for older picks, use the **Date Added** field in the edit pop-up (✏️).
+- **On the dashboard:** a *Picks by decade* chart (click a decade to filter), the total hours of music, and a sortable **Added** column.
+
+## Views
+
+Switch between **List** and **Wall** (a grid of covers) above the album list. Your choice is remembered in each browser. On phones, the list shows each album as a compact card.
+
 ## Spotify playlist: Madame du AOTW
 
 The **Sync Spotify playlist** Action keeps a playlist on your Spotify account filled with every track from every album that has an exact Spotify link.

@@ -20,6 +20,7 @@
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text);
     font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; }
   main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -28,11 +29,6 @@
   h2 { font-size: 16px; margin: 0 0 4px; }
   .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
   .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-  .tiles { display: grid; grid-template-columns: minmax(180px, 240px); gap: 12px; margin-bottom: 20px; }
-  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
-  .tile .label { color: var(--text-2); font-size: 13px; }
-  .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .tile .note { color: var(--text-2); font-size: 13px; }
 
   /* Bar chart */
   .chart { margin-top: 14px; position: relative; }
@@ -79,6 +75,8 @@
   button.close:hover { color: var(--text); filter: none; }
   form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
   .span2 { grid-column: span 2; }
+  #add-form button[type=submit] { grid-column: 3; justify-self: end; align-self: end; min-width: 110px; }
+  @media (max-width: 720px) { #add-form button[type=submit] { grid-column: auto; justify-self: stretch; } }
   .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
   .album-cell { display: flex; align-items: center; gap: 16px; }
   .album-cell > a:first-child { color: inherit; text-decoration: none; border: 0; }
@@ -89,7 +87,11 @@
     background: rgba(0,0,0,.5); border-radius: 8px; opacity: 0; transition: opacity .12s; }
   button.play:hover .play-icon, button.play:focus-visible .play-icon, button.play.now .play-icon { opacity: 1; }
   button.play.now .play-icon { background: rgba(37,125,224,.75); }
-  @media (hover: none) { .play-icon { opacity: .85; background: rgba(0,0,0,.35); } }
+  @media (hover: none) {
+    .play-icon { inset: auto 6px 6px auto; width: 28px; height: 28px; border-radius: 50% !important; font-size: 11px !important;
+      opacity: .95; background: rgba(0,0,0,.6); padding-left: 2px; }
+    button.play.now .play-icon { background: rgba(37,125,224,.9); }
+  }
   .player { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); z-index: 40;
     border-radius: 14px; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
   .player iframe { display: block; width: 100%; height: 152px; border: 0; border-radius: 12px; }
@@ -152,6 +154,87 @@
     padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
     max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 50; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* --- hours, decade chart --- */
+  .total .hours b { font-size: 22px; }
+  .cols { display: flex; align-items: flex-end; gap: 10px; height: 170px; margin-top: 14px; padding-top: 18px; }
+  button.col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    gap: 6px; padding: 0; background: none; border: 0; color: var(--text); cursor: pointer; font-weight: 400; }
+  button.col:hover { filter: none; }
+  button.col:disabled { cursor: default; }
+  .col-bar { width: 100%; max-width: 56px; background: var(--bar); border-radius: 4px 4px 0 0; transition: background .12s, opacity .12s; }
+  button.col:hover .col-bar, button.col.active .col-bar { background: var(--bar-hover); }
+  button.col.dim .col-bar { opacity: .35; }
+  .col-val { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .col-name { font-size: 13px; color: var(--text-2); border-top: 1px solid var(--border); width: 100%; padding-top: 6px; }
+  button.col.active .col-name { color: var(--text); font-weight: 650; }
+
+  /* --- tools: decade pill, list/wall switch --- */
+  .pill { background: var(--input); color: var(--text); border: 1px solid var(--accent); border-radius: 999px; font-weight: 500; padding: 6px 12px; }
+  .pill:hover { filter: none; background: var(--row-hover); }
+  .view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: 0 0 auto; }
+  .view-toggle button { background: var(--input); color: var(--text-2); border: 0; border-radius: 0; font-weight: 500; padding: 8px 12px; }
+  .view-toggle button + button { border-left: 1px solid var(--border); }
+  .view-toggle button[aria-pressed="true"] { background: var(--btn); color: #fff; }
+  .view-toggle button:hover { filter: none; }
+
+  /* --- album cell text --- */
+  .album-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .title-row .src { margin-left: 0; }
+  .meta { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .m-only { display: none; }
+  td.added { color: var(--text-2); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.added .dash { opacity: .5; }
+
+  /* --- cover wall --- */
+  .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px 18px; margin-top: 8px; }
+  .tile { margin: 0; min-width: 0; }
+  .tile-art { display: block; position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
+    background: var(--grid); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: transform .15s, box-shadow .15s; }
+  .tile-art:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.35); filter: none; }
+  .tile-art .cover { width: 100%; height: 100%; flex: none; border-radius: 0; }
+  .tile-art .cover.none { font-size: 42px; }
+  .tile-art .play-icon { font-size: 34px; border-radius: 0; }
+  .tile figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; min-width: 0; }
+  .tile-title { color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile-title:hover { color: var(--accent); }
+  .tile-artist { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile-meta { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* --- phone layout --- */
+  @media (max-width: 720px) {
+    main { padding: 20px 12px 48px; }
+    h1 { font-size: 24px; }
+    .card { padding: 16px 14px; border-radius: 10px; }
+    .list-head { flex-wrap: wrap; }
+    .chart-head { flex-wrap: wrap; row-gap: 4px; }
+    .chart-head .total { flex: 1 1 100%; }
+    .list-head h2 { flex: 1 1 auto; }
+    .playlist-link { order: 3; flex: 1 1 100%; justify-content: center; }
+    .table-tools select { flex: 1 1 140px; }
+    .view-toggle { flex: 1 1 auto; }
+    .view-toggle button { flex: 1; }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tbody tr { position: relative; padding: 12px 0; border-bottom: 1px solid var(--grid); }
+    tbody tr:hover { background: none; }
+    td { padding: 0; border: 0; }
+    td.num, td.artist, td.member, td.added { display: none; }
+    .album-cell { gap: 12px; align-items: flex-start; }
+    .album-cell .cover, .album-cell button.play { width: 76px; height: 76px; flex: 0 0 76px; }
+    .album-text { padding-right: 64px; gap: 3px; }
+    .album-text .album { font-size: 15px; font-weight: 600; border-bottom: 0; }
+    .m-only { display: block; }
+    .m-artist { font-size: 14px; }
+    .m-picked { color: var(--text-2); font-size: 12px; }
+    td.actions { position: absolute; top: 10px; right: 0; width: auto; padding: 0; }
+    button.edit, button.del { opacity: .75; }
+    .wall { grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
+
+    .cols { height: 140px; gap: 6px; }
+    .player { bottom: 8px; }
+  }
   @media (max-width: 720px) {
     form { grid-template-columns: 1fr; }
     .span2 { grid-column: auto; }
@@ -172,11 +255,20 @@
   <section class="card" aria-labelledby="chart-title">
     <div class="chart-head">
       <h2 id="chart-title">Albums per band member</h2>
-      <div class="total">Total albums <b id="t-total">–</b></div>
+      <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
     </div>
     <div class="chart" id="chart" role="list"></div>
     <div class="tooltip" id="tooltip" role="tooltip"></div>
     <p class="hint">Click a bar to filter the album list to that person.</p>
+  </section>
+
+  <section class="card" id="decade-card" aria-labelledby="decade-title" hidden>
+    <div class="chart-head">
+      <h2 id="decade-title">Picks by decade</h2>
+      <div class="total" id="decade-note"></div>
+    </div>
+    <div class="cols" id="decades" role="list"></div>
+    <p class="hint">Click a decade to filter the album list.</p>
   </section>
 
   <section class="card" aria-labelledby="list-title">
@@ -194,6 +286,11 @@
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
       <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
+      <button type="button" class="pill" id="decade-pill" hidden title="Clear decade filter"></button>
+      <div class="view-toggle" role="group" aria-label="View">
+        <button type="button" data-view="list" aria-pressed="true">☰ List</button>
+        <button type="button" data-view="wall" aria-pressed="false">▦ Wall</button>
+      </div>
     </div>
     <table>
       <thead><tr>
@@ -201,10 +298,12 @@
         <th data-key="Artist">Artist <span class="arrow"></span></th>
         <th data-key="Album Name">Album <span class="arrow"></span></th>
         <th data-key="Band Member">Suggested by <span class="arrow"></span></th>
+        <th data-key="Added">Added <span class="arrow"></span></th>
         <th class="actions" aria-label="Actions"></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="5">Loading…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="6">Loading…</td></tr></tbody>
     </table>
+    <div class="wall" id="wall" hidden></div>
   </section>
 </main>
 <div class="player" id="player" hidden>
@@ -223,6 +322,8 @@
       <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
       <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a name"><datalist id="members"></datalist></div>
       <div class="span2"><label for="f-spotify">Spotify or Bandcamp Link <span class="opt">(optional — in Spotify: Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/… or https://artist.bandcamp.com/album/…"></div>
+      <div><label for="f-year">Release Year <span class="opt">(auto from Spotify)</span></label><input id="f-year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="e.g. 1972"></div>
+      <div><label for="f-added">Date Added</label><input id="f-added" type="date"></div>
       <button type="submit">Add</button>
     </form>
     <p class="form-note" id="form-note"></p>
@@ -297,12 +398,33 @@ function parseCSV(text) {
 function csvHeader(text) {
   const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim()).filter(Boolean);
   const cols = [...new Set(raw)];
-  for (const c of ["Artist", "Album Name", "Band Member", "Spotify"]) if (!cols.includes(c)) cols.push(c);
+  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added"]) if (!cols.includes(c)) cols.push(c);
   return cols;
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let albums = [], sortKey = "#", sortDir = -1; // newest first
+let decadeFilter = "";      // e.g. "1970" while a decade bar is selected
+let view = "list";          // "list" or "wall"
+try { if (localStorage.getItem("aotw-view") === "wall") view = "wall"; } catch {}
+
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : "";
+}
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const yearOf = a => /^\d{4}$/.test(a.Year || "") ? +a.Year : null;
+const decadeOf = a => { const y = yearOf(a); return y ? String(Math.floor(y / 10) * 10) : ""; };
+function metaLine(a) {
+  const bits = [];
+  if (yearOf(a)) bits.push(a.Year);
+  if (/^\d+$/.test(a.Runtime || "")) bits.push(`${a.Runtime} min`);
+  return bits.join(" · ");
+}
 const $ = id => document.getElementById(id);
 
 function counts() {
@@ -313,6 +435,30 @@ function counts() {
 
 function renderTiles(c) {
   $("t-total").textContent = albums.length;
+  const mins = albums.reduce((t, a) => t + (/^\d+$/.test(a.Runtime || "") ? +a.Runtime : 0), 0);
+  $("t-hours").hidden = !mins;
+  if (mins) $("t-hours").innerHTML = ` · <b>${Math.round(mins / 60)}</b> hrs of music`;
+  renderDecades();
+}
+
+function renderDecades() {
+  const m = new Map();
+  albums.forEach(a => { const d = decadeOf(a); if (d) m.set(d, (m.get(d) || 0) + 1); });
+  $("decade-card").hidden = !m.size;
+  if (!m.size) return;
+  const ds = [...m.keys()].map(Number), lo = Math.min(...ds), hi = Math.max(...ds);
+  const all = []; for (let d = lo; d <= hi; d += 10) all.push([String(d), m.get(String(d)) || 0]);
+  const max = Math.max(...all.map(x => x[1])), known = [...m.values()].reduce((a, b) => a + b, 0);
+  const top = all.reduce((a, b) => b[1] > a[1] ? b : a);
+  $("decade-note").textContent = `Most picks from the ${top[0]}s`;
+  $("decades").innerHTML = all.map(([d, n]) => {
+    const cls = decadeFilter ? (decadeFilter === d ? " active" : " dim") : "";
+    const label = `${d}s: ${n} album${n === 1 ? "" : "s"} (${Math.round(n / known * 100)}%)`;
+    return `<button type="button" class="col${cls}" role="listitem" data-d="${d}" ${n ? "" : "disabled"} title="${label}" aria-label="${label}">
+      <span class="col-val">${n || ""}</span>
+      <span class="col-bar" style="height:${n ? Math.max(4, n / max * 100) : 0}%"></span>
+      <span class="col-name">${"’" + d.slice(2)}s</span></button>`;
+  }).join("");
 }
 
 function renderChart(c) {
@@ -394,9 +540,7 @@ function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
   const href = esc(spotifyUrl(a));
   const tip = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Open on Bandcamp" : exact ? "Open in Spotify" : "Search Spotify";
-  const cover = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim())
-    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="100" height="100">`
-    : `<span class="cover none" aria-hidden="true">♪</span>`;
+  const cover = coverHTML(a, 100);
   const id = embedId(a);
   const left = id
     ? `<button type="button" class="play${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${cover}<span class="play-icon" aria-hidden="true">▶</span></button>`
@@ -404,13 +548,38 @@ function albumLink(a) {
   const link = (a.Spotify || "").trim();
   const src = BANDCAMP_RE.test(link) ? SOURCE_ICONS.bandcamp
     : /^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link) ? SOURCE_ICONS.spotify : "";
-  return `<div class="album-cell">${left}` +
-    `<a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a>${src}</div>`;
+  const meta = metaLine(a), added = fmtDate(a.Added);
+  return `<div class="album-cell">${left}<div class="album-text">` +
+    `<div class="title-row"><a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a>${src}</div>` +
+    `<div class="m-only m-artist">${esc(a.Artist)}</div>` +
+    (meta ? `<div class="meta">${meta}</div>` : "") +
+    `<div class="m-only m-picked">Picked by ${esc(a["Band Member"])}${added ? ` · ${added}` : ""}</div>` +
+    `</div></div>`;
+}
+
+function coverHTML(a, size) {
+  return /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim())
+    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="${size}" height="${size}">`
+    : `<span class="cover none" aria-hidden="true">♪</span>`;
+}
+
+function renderWall(list) {
+  $("wall").innerHTML = list.length ? list.map(a => {
+    const id = embedId(a), href = esc(spotifyUrl(a)), meta = metaLine(a);
+    const art = id
+      ? `<button type="button" class="play tile-art${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${coverHTML(a, 300)}<span class="play-icon" aria-hidden="true">▶</span></button>`
+      : `<a class="tile-art" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(a["Album Name"])}">${coverHTML(a, 300)}</a>`;
+    return `<figure class="tile">${art}<figcaption>
+        <a class="tile-title" href="${href}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
+        <span class="tile-artist">${esc(a.Artist)}</span>
+        <span class="tile-meta">${esc(a["Band Member"])}${meta ? " · " + meta : ""}</span>
+      </figcaption></figure>`;
+  }).join("") : `<p class="count">No albums match.</p>`;
 }
 
 function renderTable() {
   const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
-  let list = albums.filter(a => (!m || a["Band Member"] === m) &&
+  let list = albums.filter(a => (!m || a["Band Member"] === m) && (!decadeFilter || decadeOf(a) === decadeFilter) &&
     (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
   list.sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
@@ -419,11 +588,24 @@ function renderTable() {
   document.querySelectorAll("th[data-key]").forEach(th =>
     th.querySelector(".arrow").textContent = th.dataset.key === sortKey ? (sortDir > 0 ? " ↑" : " ↓") : "");
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
-  $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td>${esc(a.Artist)}</td>
-      <td>${albumLink(a)}</td><td>${esc(a["Band Member"])}</td>
+  $("decade-pill").hidden = !decadeFilter;
+  $("decade-pill").textContent = decadeFilter ? `${decadeFilter}s ✕` : "";
+  $("rows").innerHTML = list.length ? list.map(a => `<tr><td class="num">${a["#"]}</td><td class="artist">${esc(a.Artist)}</td>
+      <td class="album-td">${albumLink(a)}</td><td class="member">${esc(a["Band Member"])}</td>
+      <td class="added">${fmtDate(a.Added) || '<span class="dash">—</span>'}</td>
       <td class="actions">${canEdit() ? `<button type="button" class="edit" data-n="${a["#"]}" aria-label="Edit ${esc(a["Album Name"])}" title="Edit">✏️</button><button type="button" class="del" data-n="${a["#"]}" aria-label="Delete ${esc(a["Album Name"])}" title="Delete">🗑</button>` : ""}</td></tr>`).join("")
-    : `<tr><td colspan="5" class="count">No albums match.</td></tr>`;
+    : `<tr><td colspan="6" class="count">No albums match.</td></tr>`;
   document.querySelectorAll("button.del").forEach(btn => btn.addEventListener("click", () => onDelete(btn)));
+  if (view === "wall") renderWall(list);
+  document.querySelector("table").hidden = view === "wall";
+  $("wall").hidden = view !== "wall";
+}
+
+function setView(v) {
+  view = v;
+  try { localStorage.setItem("aotw-view", v); } catch {}
+  document.querySelectorAll(".view-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  renderTable();
 }
 
 function renderAll(full = true) {
@@ -441,6 +623,19 @@ function renderAll(full = true) {
 }
 
 $("search").addEventListener("input", renderTable);
+$("decades").addEventListener("click", e => {
+  const b = e.target.closest("button.col");
+  if (!b) return;
+  decadeFilter = decadeFilter === b.dataset.d ? "" : b.dataset.d;
+  renderDecades(); renderTable();
+});
+$("decade-pill").addEventListener("click", () => { decadeFilter = ""; renderDecades(); renderTable(); });
+document.querySelectorAll(".view-toggle button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+$("wall").addEventListener("click", e => {
+  const b = e.target.closest("button.play");
+  if (!b) return;
+  if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
+});
 $("member-filter").addEventListener("change", () => renderAll(false));
 document.querySelectorAll("th[data-key]").forEach(th => th.addEventListener("click", () => {
   if (sortKey === th.dataset.key) sortDir *= -1; else { sortKey = th.dataset.key; sortDir = 1; }
@@ -518,7 +713,8 @@ async function commitAlbum(token, entry) {
     if (dup) return { duplicate: dup, rows };
 
     const header = csvHeader(text);
-    rows.push({ Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify });
+    rows.push({ Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
+                Year: entry.year || "", Added: entry.added || todayISO() });
     const updated = toCSV(header, rows);
     const put = await fetch(url, {
       method: "PUT", headers: ghHeaders(token),
@@ -579,8 +775,13 @@ async function updateAlbum(token, target, entry) {
 
     const row = rows[idx];
     const linkChanged = (row.Spotify || "") !== entry.spotify;
-    Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify });
-    if (linkChanged && header.includes("Cover")) row.Cover = "";   // the cover is refetched for the new link
+    const yearTyped = entry.year !== (target.Year || "");
+    Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
+                         Year: entry.year, Added: entry.added });
+    if (linkChanged) {                       // new link: cover, runtime (and year, unless typed) are refetched
+      row.Cover = ""; row.Runtime = "";
+      if (!yearTyped) row.Year = "";
+    }
     const updated = toCSV(header, rows);
     if (updated === text) return { rows, unchanged: true };
     const put = await fetch(url, {
@@ -599,16 +800,18 @@ function openAddDialog() {
   editing = null;
   $("add-title").textContent = "Add an album";
   $("add-form").reset();
+  $("f-added").value = todayISO();
   $("add-form").querySelector("button[type=submit]").textContent = "Add";
   $("connect").hidden = false;
   savedNote = ""; refreshConnectUI();
   $("add-dialog").showModal(); $("f-artist").focus();
 }
 function openEditDialog(a) {
-  editing = { Artist: a.Artist, "Album Name": a["Album Name"], "Band Member": a["Band Member"], Spotify: a.Spotify || "" };
+  editing = { Artist: a.Artist, "Album Name": a["Album Name"], "Band Member": a["Band Member"], Spotify: a.Spotify || "", Year: a.Year || "" };
   $("add-title").textContent = "Edit album";
   $("f-artist").value = a.Artist; $("f-album").value = a["Album Name"];
   $("f-member").value = a["Band Member"]; $("f-spotify").value = a.Spotify || "";
+  $("f-year").value = a.Year || ""; $("f-added").value = a.Added || "";
   $("add-form").querySelector("button[type=submit]").textContent = "Save";
   $("connect").hidden = true;
   note("");
@@ -643,6 +846,9 @@ $("add-form").addEventListener("submit", async e => {
   e.preventDefault();
   const entry = { artist: $("f-artist").value.trim(), album: $("f-album").value.trim(), member: $("f-member").value.trim(), spotify: "" };
   try { entry.spotify = cleanSpotify($("f-spotify").value); } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); return; }
+  entry.year = $("f-year").value.trim();
+  entry.added = $("f-added").value || "";
+  if (entry.year && !/^(19|20)\d{2}$/.test(entry.year)) { note(`<span class="error">Release year should be four digits, like 1972.</span>`); return; }
   const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === entry.member.toLowerCase());
   if (existing) entry.member = existing;
   if (!REPO) { note(`<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`); return; }
@@ -691,6 +897,7 @@ $("add-form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Add";
 });
 refreshConnectUI();
+document.querySelectorAll(".view-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
 $("rows").addEventListener("click", e => {
   const ed = e.target.closest("button.edit");
   if (ed) { const a = albums.find(x => String(x["#"]) === ed.dataset.n); if (a) openEditDialog(a); return; }
@@ -730,7 +937,7 @@ fetch("playlist.json", { cache: "no-store" })
 loadAlbums()
   .then(t => { albums = parseCSV(t); renderAll(); })
   .catch(() => {
-    $("rows").innerHTML = `<tr><td colspan="5" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
+    $("rows").innerHTML = `<tr><td colspan="6" class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</td></tr>`;
   });
 </script>
 </body>

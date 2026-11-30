@@ -1,7 +1,11 @@
-"""Fill the Year and Runtime columns from Spotify for albums with a Spotify link.
+"""Fill the Year and Runtime columns from Spotify for albums with a Spotify link,
+and tidy up artist/album names to Spotify's official spelling.
 
 - Year    = the album's release year (e.g. 2016)
 - Runtime = total length in minutes (e.g. 41)
+- Names   = cleaned ONCE per album, the first time its details are filled (when
+            Year is still empty). After that, names you edit yourself are kept.
+            Set FIX_NAMES=false to turn the name cleanup off.
 
 Only empty cells are filled; anything already there (including values you typed
 yourself) is left alone. Needs SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET; if
@@ -23,11 +27,17 @@ from csvutil import RateLimited, read_albums, wait_for_retry, write_albums  # no
 ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z]+/)?album/([A-Za-z0-9]+)")
 
 
-def output(changed: bool, msg: str) -> None:
+def output(changed: bool, msg: str, renames=None) -> None:
     print(msg)
+    for line in renames or []:
+        print("  renamed:", line)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
             fh.write(f"### Release year & runtime\n\n{msg}\n")
+            if renames:
+                fh.write(f"\n### Names tidied to Spotify's spelling ({len(renames)})\n\n"
+                         "Don't like one? Edit it on the dashboard (✏️) — it won't be changed again.\n\n")
+                fh.write("".join(f"- {line}\n" for line in renames))
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as fh:
         fh.write(f"changed={'true' if changed else 'false'}\n")
 
@@ -69,7 +79,9 @@ def album_details(token: str, album_id: str):
         ms += sum((t or {}).get("duration_ms", 0) for t in page.get("items", []))
         nxt = page.get("next")
     runtime = str(round(ms / 60000)) if ms else ""
-    return (year if re.fullmatch(r"\d{4}", year) else ""), runtime
+    name = (album.get("name") or "").strip()
+    artists = ", ".join(a.get("name", "").strip() for a in album.get("artists") or [] if a.get("name"))
+    return (year if re.fullmatch(r"\d{4}", year) else ""), runtime, name, artists
 
 
 def main() -> int:
@@ -83,14 +95,16 @@ def main() -> int:
         output(False, f"Skipped — Spotify rejected the app keys ({e.code}).")
         return 0
 
+    fix_names = os.environ.get("FIX_NAMES", "true").lower() != "false"
     fields, rows = read_albums()
-    filled, failed, stopped = 0, [], ""
+    filled, failed, stopped, renames = 0, [], "", []
     for r in rows:
         m = ALBUM_RE.match(r.get("Spotify", ""))
         if not m or (r.get("Year") and r.get("Runtime")):
             continue
+        first_time = not r.get("Year")
         try:
-            year, runtime = album_details(token, m.group(1))
+            year, runtime, sp_album, sp_artist = album_details(token, m.group(1))
         except RateLimited as e:
             stopped = str(e)
             break
@@ -102,6 +116,15 @@ def main() -> int:
             r["Year"] = year; changed = True
         if not r.get("Runtime") and runtime:
             r["Runtime"] = runtime; changed = True
+        if fix_names and first_time:
+            before = f"{r['Artist']} – {r['Album Name']}"
+            if sp_artist and sp_artist != r["Artist"]:
+                r["Artist"] = sp_artist; changed = True
+            if sp_album and sp_album != r["Album Name"]:
+                r["Album Name"] = sp_album; changed = True
+            after = f"{r['Artist']} – {r['Album Name']}"
+            if after != before:
+                renames.append(f"{before} → **{after}**")
         if changed:
             filled += 1
             print(f"{r['Artist']} – {r['Album Name']}: {year} · {runtime} min")
@@ -114,7 +137,9 @@ def main() -> int:
         msg += f" Stopped early: {stopped} The ones already filled were saved."
     if failed:
         msg += f" Couldn't look up {len(failed)}: " + "; ".join(failed)
-    output(bool(filled), msg)
+    if renames:
+        msg += f" Tidied {len(renames)} name(s) to Spotify's spelling."
+    output(bool(filled), msg, renames)
     return 0
 
 

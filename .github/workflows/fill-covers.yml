@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: [albums.csv]
   workflow_dispatch:
+  # Also every day at 8:43 AM Chicago time (14:43 UTC; 7:43 AM during daylight saving time),
+  # so new gaps fill themselves. Runs that find nothing to do change nothing.
+  schedule:
+    - cron: "43 14 * * *"
 
 permissions:
   contents: write

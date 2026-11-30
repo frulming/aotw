@@ -8,6 +8,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" id="favicon">
 <link rel="icon" type="image/png" sizes="192x192" href="vinyl.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AOTW">
 <style>
   :root {
     --bg: #f6f6f4; --surface: #ffffff; --border: #e4e4e0;
@@ -89,6 +95,29 @@
   body.has-backdrop header .sub, body.has-backdrop .now-pick { color: var(--text); }
   body.has-backdrop { background: var(--bg); }
   body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  /* --- install button --- */
+  .install-btn { align-self: flex-start; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text);
+    border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-weight: 600; backdrop-filter: blur(8px); }
+  .install-btn:hover { filter: none; border-color: var(--accent); }
+
+  /* --- member stats --- */
+  .mstats { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .mstats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .mstats-head h3 { margin: 0; font-size: 18px; }
+  .mstats-head .sub { color: var(--text-2); font-size: 13px; margin-left: 8px; font-weight: 400; }
+  .mstats-close { background: none; border: 1px solid var(--border); color: var(--text-2); border-radius: 999px; padding: 4px 12px; font-weight: 500; font-size: 13px; }
+  .mstats-close:hover { filter: none; color: var(--text); border-color: var(--accent); }
+  .mstats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .stat .k { color: var(--text-2); font-size: 12px; margin-bottom: 4px; }
+  .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .stat .v small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 4px; }
+  .stat .d { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .mstats-note { color: var(--text-2); font-size: 12px; margin: 10px 0 0; }
+  @media (max-width: 720px) { .mstats-grid { grid-template-columns: repeat(2, 1fr); } .stat .v { font-size: 19px; } }
+  /* running as an installed app */
+  @media (display-mode: standalone) { main { padding-top: max(32px, env(safe-area-inset-top)); } .install-btn { display: none !important; } }
+
   .now-pick { color: var(--text-2); font-size: 14px; margin: 6px 0 0; }
   .now-pick a { color: var(--text); font-weight: 650; text-decoration: none; border-bottom: 1px solid currentColor; }
   .now-pick a:hover { color: var(--accent); }
@@ -322,6 +351,7 @@
       <p class="sub">Every album the band has passed around, and who brought it.</p>
       <p class="now-pick" id="now-pick" hidden></p>
     </div>
+    <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
   </header>
 
 
@@ -335,7 +365,8 @@
     </div>
     <div role="tabpanel" id="tab-members" aria-labelledby="tab-btn-members">
       <div class="chart" id="chart" role="list"></div>
-      <p class="hint">Click a bar to filter the albums to that person.</p>
+      <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
+      <div class="mstats" id="mstats" hidden aria-live="polite"></div>
     </div>
     <div role="tabpanel" id="tab-decades" aria-labelledby="tab-btn-decades" hidden>
       <div class="cols" id="decades" role="list"></div>
@@ -667,6 +698,42 @@ function renderDecades() {
   }).join("");
 }
 
+function renderMemberStats() {
+  const who = $("member-filter").value, box = $("mstats");
+  $("member-hint").hidden = !!who;
+  if (!who) { box.hidden = true; box.innerHTML = ""; return; }
+  const mine = albums.filter(a => a["Band Member"] === who);
+  if (!mine.length) { box.hidden = true; return; }
+  const share = Math.round(mine.length / albums.length * 100);
+  const withRun = mine.filter(a => /^\d+$/.test(a.Runtime || ""));
+  const withYear = mine.filter(a => yearOf(a));
+  const mins = withRun.reduce((t, a) => t + +a.Runtime, 0);
+  const longest = withRun.reduce((m, a) => (!m || +a.Runtime > +m.Runtime ? a : m), null);
+  const oldest = withYear.reduce((m, a) => (!m || yearOf(a) < yearOf(m) ? a : m), null);
+  const avgYear = withYear.length ? Math.round(withYear.reduce((t, a) => t + yearOf(a), 0) / withYear.length) : null;
+  const dec = new Map(); withYear.forEach(a => dec.set(decadeOf(a), (dec.get(decadeOf(a)) || 0) + 1));
+  const fav = [...dec.entries()].sort((a, b) => b[1] - a[1])[0];
+  const rank = counts().findIndex(([n]) => n === who) + 1;
+  const t = (k, v, d = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d" title="${esc(d)}">${esc(d)}</div>` : ""}</div>`;
+  const dash = "—";
+  box.innerHTML = `
+    <div class="mstats-head">
+      <h3>${esc(who)}<span class="sub">#${rank} of ${counts().length} pickers</span></h3>
+      <button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>
+    </div>
+    <div class="mstats-grid">
+      ${t("Picks", `${mine.length}<small>${share}% of all</small>`)}
+      ${t("Hours of music", withRun.length ? `${(mins / 60).toFixed(mins < 600 ? 1 : 0)}` : dash, withRun.length ? `avg ${Math.round(mins / withRun.length)} min per album` : "")}
+      ${t("Favorite decade", fav ? `${fav[0]}s` : dash, fav ? `${fav[1]} of ${withYear.length} picks` : "")}
+      ${t("Average release year", avgYear ?? dash)}
+      ${t("Longest pick", longest ? `${longest.Runtime}<small>min</small>` : dash, longest ? `${longest["Album Name"]} — ${longest.Artist}` : "")}
+      ${t("Oldest album", oldest ? oldest.Year : dash, oldest ? `${oldest["Album Name"]} — ${oldest.Artist}` : "")}
+    </div>
+    ${withYear.length < mine.length ? `<p class="mstats-note">Release years and runtimes fill in from Spotify; ${mine.length - withYear.length} of ${esc(who)}’s picks don’t have them yet.</p>` : ""}`;
+  box.hidden = false;
+  $("mstats-close").addEventListener("click", () => { $("member-filter").value = ""; renderAll(false); });
+}
+
 function renderChart(c) {
   const max = Math.max(1, ...c.map(x => x[1]));
   const active = $("member-filter").value;
@@ -832,6 +899,7 @@ function renderAll(full = true) {
     $("members").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
   }
   renderChart(c);
+  renderMemberStats();
   renderTable();
 }
 
@@ -1154,6 +1222,17 @@ $("add-form").addEventListener("submit", async e => {
 refreshConnectUI();
 showTab(activeTab);
 $("player-close").addEventListener("click", closePlayer);
+
+// "Install app" button (Chrome, Edge, Android). On iPhone/iPad: Share → Add to Home Screen.
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; $("install-btn").hidden = false; });
+window.addEventListener("appinstalled", () => { installPrompt = null; $("install-btn").hidden = true; toast("Installed — find Album of the Week with your apps."); });
+$("install-btn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null; $("install-btn").hidden = true;
+});
 $("now-pick").addEventListener("click", e => {
   const who = e.target.closest("button.who");
   if (!who) return;

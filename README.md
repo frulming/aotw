@@ -39,7 +39,14 @@ Both ways:
 
 ## The album wall
 
-Albums show as a wall of covers. Click a cover to play it, and use the sort menu to change the order: newest pick, oldest pick, artist, album, date added or release year. In a browser connected with your GitHub token, hovering over a cover shows a ✏️ with **Edit** and **Delete**. Delete needs a second click to confirm. The charts at the top have two tabs: **Albums per band member** and **Picks by decade**. To add an album, click the vinyl record.
+Albums show as a wall of covers. Click a cover to play it, and use the sort menu to change the order.
+
+- **Editing:** in a browser connected with your GitHub token, hovering over a cover shows a ✏️ with **Edit** and **Delete**. Delete needs a second click to confirm.
+- **📊 Albums per band member** opens the member chart. Click a person's bar to see their stats.
+- **🏷️ Categories** opens charts **by Decade, Genre and Length**. Click a bar to filter the covers.
+- **Closing a panel** clears its filter.
+- **Genres** come from Spotify, up to 3 per album. They're looked up once, alongside the year and runtime. You can type or change them in the edit pop-up.
+- **Adding albums:** click the vinyl record.
 
 ## Spotify playlist: Madame du AOTW
 

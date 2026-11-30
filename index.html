@@ -103,6 +103,13 @@
   .pill-btn[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .pill-btn .chev { transition: transform .2s; color: var(--text-2); }
   .pill-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .panel-title { margin: 0; font-size: 16px; }
+  #genres .bar-row { grid-template-columns: 170px 1fr; width: 100%; background: none; border: 0; color: var(--text);
+    font: inherit; font-weight: 400; text-align: left; padding: 5px 0; border-radius: 6px; }
+  #genres .bar-row:hover { filter: none; }
+  #genres .name { text-align: right; font-size: 14px; }
+  #genres .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
+  .cat-empty { color: var(--text-2); font-size: 14px; padding: 28px 4px; margin: 0; }
   .charts { margin: 6px 0 18px; padding: 14px 16px 6px; border: 1px solid var(--border); border-radius: 12px;
     background: color-mix(in srgb, var(--input) 70%, transparent); }
   @media (max-width: 720px) { .head-pills { order: 3; flex: 1 1 100%; } .head-pills > * { flex: 1 1 auto; justify-content: center; } }
@@ -344,6 +351,7 @@
     .vinyl-plus { width: 24px; height: 24px; font-size: 18px; line-height: 22px; }
     .tabs [role=tab] { font-size: 15px; padding: 6px 10px; margin-right: 0; }
     .tabs [role=tab]:first-child { margin-left: -10px; }
+    #genres .bar-row { grid-template-columns: 110px 1fr; }
 
     .cols { height: 140px; gap: 6px; }
     .player { bottom: 8px; }
@@ -372,6 +380,7 @@
       <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
       <div class="head-pills">
       <button type="button" class="pill-btn" id="stats-toggle" aria-expanded="false" aria-controls="charts">📊 Albums per band member <span class="chev" aria-hidden="true">▾</span></button>
+      <button type="button" class="pill-btn" id="cats-toggle" aria-expanded="false" aria-controls="cats">🏷️ Categories <span class="chev" aria-hidden="true">▾</span></button>
       <a class="playlist-link" id="playlist-link" href="#" target="_blank" rel="noopener" hidden>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.6-1.1 8-.8 11.1 1.1M7.2 12.3c3-.9 6.6-.6 9.2.9M7.8 15.1c2.4-.7 5.1-.5 7.2.7" stroke="#0b0b0b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
         <span id="playlist-name">Madame du AOTW</span><span class="pl-sub">on Spotify ↗</span>
@@ -384,27 +393,32 @@
     </div>
     <div class="charts" id="charts" hidden>
       <div class="chart-head">
-        <div class="tabs" role="tablist" aria-label="Charts">
-          <button type="button" role="tab" id="tab-btn-members" data-tab="members" aria-controls="tab-members" aria-selected="true">By member</button>
-          <button type="button" role="tab" id="tab-btn-decades" data-tab="decades" aria-controls="tab-decades" aria-selected="false" hidden>By decade</button>
-        </div>
+        <h3 class="panel-title">Albums per band member</h3>
         <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
       </div>
-      <div role="tabpanel" id="tab-members" aria-labelledby="tab-btn-members">
-        <div class="chart" id="chart" role="list"></div>
-        <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
-        <div class="mstats" id="mstats" hidden aria-live="polite"></div>
-      </div>
-      <div role="tabpanel" id="tab-decades" aria-labelledby="tab-btn-decades" hidden>
-        <div class="cols" id="decades" role="list"></div>
-        <p class="hint"><span id="decade-note"></span> · Click a decade to filter the albums.</p>
-      </div>
+      <div class="chart" id="chart" role="list"></div>
+      <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
+      <div class="mstats" id="mstats" hidden aria-live="polite"></div>
       <div class="tooltip" id="tooltip" role="tooltip"></div>
+    </div>
+    <div class="charts" id="cats" hidden>
+      <div class="chart-head">
+        <div class="tabs" role="tablist" aria-label="Categories">
+          <button type="button" role="tab" id="cat-btn-decade" data-cat="decade" aria-controls="cat-decade" aria-selected="true">Decade</button>
+          <button type="button" role="tab" id="cat-btn-genre" data-cat="genre" aria-controls="cat-genre" aria-selected="false">Genre</button>
+          <button type="button" role="tab" id="cat-btn-length" data-cat="length" aria-controls="cat-length" aria-selected="false">Length</button>
+        </div>
+        <div class="total" id="cat-note"></div>
+      </div>
+      <div role="tabpanel" id="cat-decade" aria-labelledby="cat-btn-decade"><div class="cols" id="decades" role="list"></div></div>
+      <div role="tabpanel" id="cat-genre" aria-labelledby="cat-btn-genre" hidden><div class="chart" id="genres" role="list"></div></div>
+      <div role="tabpanel" id="cat-length" aria-labelledby="cat-btn-length" hidden><div class="cols" id="lengths" role="list"></div></div>
+      <p class="hint" id="cat-hint"></p>
     </div>
     <div class="table-tools">
       <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
       <select id="member-filter" aria-label="Filter by band member"><option value="">All band members</option></select>
-      <button type="button" class="pill" id="decade-pill" hidden title="Clear decade filter"></button>
+      <button type="button" class="pill" id="cat-pill" hidden title="Clear category filter"></button>
       <select id="sort" aria-label="Sort albums">
         <option value="#:-1">Newest pick first</option>
         <option value="#:1">Oldest pick first</option>
@@ -437,6 +451,7 @@
       <div class="span2"><label for="f-spotify">Spotify or Bandcamp Link <span class="opt">(optional — in Spotify: Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/… or https://artist.bandcamp.com/album/…"></div>
       <div><label for="f-year">Release Year <span class="opt">(auto from Spotify)</span></label><input id="f-year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="e.g. 1972"></div>
       <div><label for="f-added">Date Added</label><input id="f-added" type="date"></div>
+      <div><label for="f-genre">Genre <span class="opt">(auto from Spotify)</span></label><input id="f-genre" autocomplete="off" placeholder="e.g. indie rock; emo"></div>
       <button type="submit">Add</button>
     </form>
     <p class="form-note" id="form-note"></p>
@@ -523,17 +538,17 @@ function parseCSV(text) {
 function csvHeader(text) {
   const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim()).filter(Boolean);
   const cols = [...new Set(raw)];
-  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added"]) if (!cols.includes(c)) cols.push(c);
+  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre"]) if (!cols.includes(c)) cols.push(c);
   return cols;
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let albums = [], sortKey = "#", sortDir = -1; // newest first
-let decadeFilter = "";      // e.g. "1970" while a decade bar is selected
-let activeTab = "members";  // which chart tab is showing
+let catFilter = null;       // e.g. { kind: "genre", value: "emo", label: "Emo" } while a category bar is selected
+let activeCat = "decade";   // which Categories tab is showing
 try {
   const sv = localStorage.getItem("aotw-sort"); if (sv) { const [k, d] = sv.split(":"); sortKey = k; sortDir = +d || -1; }
-  if (localStorage.getItem("aotw-tab") === "decades") activeTab = "decades";
+  const c = localStorage.getItem("aotw-cat"); if (["decade", "genre", "length"].includes(c)) activeCat = c;
 } catch {}
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -688,28 +703,71 @@ function renderTiles(c) {
   const mins = albums.reduce((t, a) => t + (/^\d+$/.test(a.Runtime || "") ? +a.Runtime : 0), 0);
   $("t-hours").hidden = !mins;
   if (mins) $("t-hours").innerHTML = ` · <b>${Math.round(mins / 60)}</b> hrs of music`;
-  renderDecades();
+  renderCategories();
 }
 
-function renderDecades() {
-  const m = new Map();
-  albums.forEach(a => { const d = decadeOf(a); if (d) m.set(d, (m.get(d) || 0) + 1); });
-  $("tab-btn-decades").hidden = !m.size;
-  if (!m.size) { showTab(activeTab); return; }
-  const ds = [...m.keys()].map(Number), lo = Math.min(...ds), hi = Math.max(...ds);
-  const all = []; for (let d = lo; d <= hi; d += 10) all.push([String(d), m.get(String(d)) || 0]);
-  const max = Math.max(...all.map(x => x[1])), known = [...m.values()].reduce((a, b) => a + b, 0);
-  const top = all.reduce((a, b) => b[1] > a[1] ? b : a);
-  $("decade-note").textContent = `Most picks from the ${top[0]}s`;
-  showTab(activeTab);
-  $("decades").innerHTML = all.map(([d, n]) => {
-    const cls = decadeFilter ? (decadeFilter === d ? " active" : " dim") : "";
-    const label = `${d}s: ${n} album${n === 1 ? "" : "s"} (${Math.round(n / known * 100)}%)`;
-    return `<button type="button" class="col${cls}" role="listitem" data-d="${d}" ${n ? "" : "disabled"} title="${label}" aria-label="${label}">
+// ---- Categories: decade, genre, length ----------------------------------------
+const LENGTHS = [["Under 35 min", 0, 35], ["35–45 min", 35, 45], ["45–55 min", 45, 55], ["55–70 min", 55, 70], ["70+ min", 70, Infinity]];
+const genresOf = a => (a.Genre || "").split(";").map(g => g.trim().toLowerCase()).filter(Boolean);
+const lengthOf = a => { if (!/^\d+$/.test(a.Runtime || "")) return ""; const m = +a.Runtime; return String(LENGTHS.findIndex(([, lo, hi]) => m >= lo && m < hi)); };
+const titleCase = g => g.replace(/\b\w/g, c => c.toUpperCase());
+function matchesCat(a) {
+  if (!catFilter) return true;
+  if (catFilter.kind === "decade") return decadeOf(a) === catFilter.value;
+  if (catFilter.kind === "genre") return genresOf(a).includes(catFilter.value);
+  if (catFilter.kind === "length") return lengthOf(a) === catFilter.value;
+  return true;
+}
+const catCls = (kind, v) => catFilter && catFilter.kind === kind ? (catFilter.value === v ? " active" : " dim") : "";
+function colButtons(items, kind) {             // items: [value, count, shortLabel, longLabel]
+  const max = Math.max(1, ...items.map(x => x[1])), known = items.reduce((t, x) => t + x[1], 0) || 1;
+  return items.map(([v, n, short, long]) => {
+    const label = `${long}: ${n} album${n === 1 ? "" : "s"} (${Math.round(n / known * 100)}%)`;
+    return `<button type="button" class="col${catCls(kind, v)}" role="listitem" data-kind="${kind}" data-v="${esc(v)}" data-label="${esc(long)}" ${n ? "" : "disabled"} title="${esc(label)}" aria-label="${esc(label)}">
       <span class="col-val">${n || ""}</span>
       <span class="col-bar" style="height:${n ? Math.max(4, n / max * 100) : 0}%"></span>
-      <span class="col-name">${"’" + d.slice(2)}s</span></button>`;
+      <span class="col-name">${esc(short)}</span></button>`;
   }).join("");
+}
+const emptyMsg = what => `<p class="cat-empty">${what} fill in from Spotify on the next successful <b>Fill album covers</b> run. You can also add them yourself with ✏️.</p>`;
+let catNotes = {};
+function renderCategories() {
+  // Decade
+  const dm = new Map(); albums.forEach(a => { const d = decadeOf(a); if (d) dm.set(d, (dm.get(d) || 0) + 1); });
+  if (dm.size) {
+    const ds = [...dm.keys()].map(Number), lo = Math.min(...ds), hi = Math.max(...ds), items = [];
+    for (let d = lo; d <= hi; d += 10) items.push([String(d), dm.get(String(d)) || 0, "’" + String(d).slice(2) + "s", `${d}s`]);
+    $("decades").innerHTML = colButtons(items, "decade");
+    catNotes.decade = `Most picks from the ${items.reduce((a, b) => b[1] > a[1] ? b : a)[3]}`;
+  } else { $("decades").innerHTML = emptyMsg("Release years"); catNotes.decade = ""; }
+  // Genre (top 12 genre tags; an album can have up to 3)
+  const gm = new Map(); albums.forEach(a => genresOf(a).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
+  if (gm.size) {
+    const top = [...gm.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12), max = top[0][1];
+    $("genres").innerHTML = top.map(([g, n]) => `<button type="button" class="bar-row${catCls("genre", g)}" role="listitem" data-kind="genre" data-v="${esc(g)}" data-label="${esc(titleCase(g))}" title="${esc(titleCase(g))}: ${n} album${n === 1 ? "" : "s"}">
+        <span class="name">${esc(g)}</span>
+        <span class="bar-track"><span class="bar" style="width:calc((100% - 48px) * ${n / max})"></span><span class="bar-val">${n}</span></span></button>`).join("");
+    catNotes.genre = `Top genre: ${titleCase(top[0][0])}`;
+  } else { $("genres").innerHTML = emptyMsg("Genres"); catNotes.genre = ""; }
+  // Length
+  const lm = new Map(); albums.forEach(a => { const l = lengthOf(a); if (l !== "") lm.set(l, (lm.get(l) || 0) + 1); });
+  if (lm.size) {
+    $("lengths").innerHTML = colButtons(LENGTHS.map(([lab], i) => [String(i), lm.get(String(i)) || 0, lab.replace(" min", ""), lab]), "length");
+    const mins = albums.filter(a => /^\d+$/.test(a.Runtime || "")).map(a => +a.Runtime);
+    catNotes.length = `Average album: ${Math.round(mins.reduce((t, m) => t + m, 0) / mins.length)} min`;
+  } else { $("lengths").innerHTML = emptyMsg("Runtimes"); catNotes.length = ""; }
+  showCat(activeCat);
+}
+
+function showCat(t, remember = false) {
+  if (remember) { activeCat = t; try { localStorage.setItem("aotw-cat", t); } catch {} }
+  document.querySelectorAll('#cats [role=tab]').forEach(b => {
+    const on = b.dataset.cat === t;
+    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+  });
+  ["decade", "genre", "length"].forEach(k => $("cat-" + k).hidden = k !== t);
+  $("cat-note").textContent = catNotes[t] || "";
+  $("cat-hint").textContent = catNotes[t] ? "Click a bar to filter the albums." : "";
 }
 
 function renderMemberStats() {
@@ -871,7 +929,7 @@ function renderWall(list) {
 
 function renderTable() {
   const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
-  let list = albums.filter(a => (!m || a["Band Member"] === m) && (!decadeFilter || decadeOf(a) === decadeFilter) &&
+  let list = albums.filter(a => (!m || a["Band Member"] === m) && matchesCat(a) &&
     (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
   list.sort((a, b) => {
     const x = a[sortKey] ?? "", y = b[sortKey] ?? "";
@@ -881,25 +939,11 @@ function renderTable() {
     return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base", numeric: true })) * sortDir;
   });
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
-  $("decade-pill").hidden = !decadeFilter;
-  $("decade-pill").textContent = decadeFilter ? `${decadeFilter}s ✕` : "";
+  $("cat-pill").hidden = !catFilter;
+  $("cat-pill").textContent = catFilter ? `${catFilter.label} ✕` : "";
   renderWall(list);
 }
 
-function showTab(t, remember = false) {
-  if (remember) {
-    activeTab = t;
-    try { localStorage.setItem("aotw-tab", t); } catch {}
-  }
-  // Show the chosen tab; fall back to band members (without forgetting the choice) if decades isn't available yet.
-  if (t === "decades" && $("tab-btn-decades").hidden) t = "members";
-  document.querySelectorAll(".tabs [role=tab]").forEach(b => {
-    const on = b.dataset.tab === t;
-    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
-  });
-  $("tab-members").hidden = t !== "members";
-  $("tab-decades").hidden = t !== "decades";
-}
 
 function renderAll(full = true) {
   const c = counts();
@@ -917,20 +961,21 @@ function renderAll(full = true) {
 }
 
 $("search").addEventListener("input", renderTable);
-$("decades").addEventListener("click", e => {
-  const b = e.target.closest("button.col");
-  if (!b) return;
-  decadeFilter = decadeFilter === b.dataset.d ? "" : b.dataset.d;
-  renderDecades(); renderTable();
+$("cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-kind]");
+  if (!b || b.disabled) return;
+  const same = catFilter && catFilter.kind === b.dataset.kind && catFilter.value === b.dataset.v;
+  catFilter = same ? null : { kind: b.dataset.kind, value: b.dataset.v, label: b.dataset.label };
+  renderCategories(); renderTable();
 });
-$("decade-pill").addEventListener("click", () => { decadeFilter = ""; renderDecades(); renderTable(); });
-document.querySelectorAll(".tabs [role=tab]").forEach(b => {
-  b.addEventListener("click", () => showTab(b.dataset.tab, true));
+$("cat-pill").addEventListener("click", () => { catFilter = null; renderCategories(); renderTable(); });
+document.querySelectorAll("#cats [role=tab]").forEach(b => {
+  b.addEventListener("click", () => showCat(b.dataset.cat, true));
   b.addEventListener("keydown", e => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const tabs = [...document.querySelectorAll(".tabs [role=tab]:not([hidden])")];
+    const tabs = [...document.querySelectorAll("#cats [role=tab]")];
     const i = (tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    showTab(tabs[i].dataset.tab, true); tabs[i].focus();
+    showCat(tabs[i].dataset.cat, true); tabs[i].focus();
   });
 });
 $("sort").value = `${sortKey}:${sortDir}`;
@@ -1050,7 +1095,7 @@ async function commitAlbum(token, entry) {
 
     const header = csvHeader(text);
     rows.push({ Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
-                Year: entry.year || "", Added: entry.added || todayISO() });
+                Year: entry.year || "", Added: entry.added || todayISO(), Genre: entry.genre || "" });
     const updated = toCSV(header, rows);
     const put = await fetch(url, {
       method: "PUT", headers: ghHeaders(token),
@@ -1113,7 +1158,7 @@ async function updateAlbum(token, target, entry) {
     const linkChanged = (row.Spotify || "") !== entry.spotify;
     const yearTyped = entry.year !== (target.Year || "");
     Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
-                         Year: entry.year, Added: entry.added });
+                         Year: entry.year, Added: entry.added, Genre: entry.genre });
     if (linkChanged) {                       // new link: cover, runtime (and year, unless typed) are refetched
       row.Cover = ""; row.Runtime = "";
       if (!yearTyped) row.Year = "";
@@ -1137,6 +1182,7 @@ function openAddDialog() {
   $("add-title").textContent = "Add an album";
   $("add-form").reset();
   $("f-added").value = todayISO();
+  $("f-genre").value = "";
   $("add-form").querySelector("button[type=submit]").textContent = "Add";
   $("connect").hidden = false;
   savedNote = ""; refreshConnectUI();
@@ -1148,6 +1194,7 @@ function openEditDialog(a) {
   $("f-artist").value = a.Artist; $("f-album").value = a["Album Name"];
   $("f-member").value = a["Band Member"]; $("f-spotify").value = a.Spotify || "";
   $("f-year").value = a.Year || ""; $("f-added").value = a.Added || "";
+  $("f-genre").value = a.Genre || "";
   $("add-form").querySelector("button[type=submit]").textContent = "Save";
   $("connect").hidden = true;
   note("");
@@ -1184,6 +1231,7 @@ $("add-form").addEventListener("submit", async e => {
   try { entry.spotify = cleanSpotify($("f-spotify").value); } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); return; }
   entry.year = $("f-year").value.trim();
   entry.added = $("f-added").value || "";
+  entry.genre = $("f-genre").value.split(/[;,]/).map(g => g.trim()).filter(Boolean).slice(0, 3).join("; ");
   if (entry.year && !/^(19|20)\d{2}$/.test(entry.year)) { note(`<span class="error">Release year should be four digits, like 1972.</span>`); return; }
   const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === entry.member.toLowerCase());
   if (existing) entry.member = existing;
@@ -1233,25 +1281,30 @@ $("add-form").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Add";
 });
 refreshConnectUI();
-showTab(activeTab);
 $("player-close").addEventListener("click", closePlayer);
 
-// "Albums per band member" button: opens/closes the charts panel (remembered per browser).
-function setCharts(open, remember = true) {
-  $("charts").hidden = !open;
-  $("stats-toggle").setAttribute("aria-expanded", String(open));
-  if (remember) try { localStorage.setItem("aotw-charts", open ? "open" : "closed"); } catch {}
+// The two buttons beside "All albums" open a panel each; only one is open at a time.
+// Closing a panel also clears its filter, so the wall goes back to every album.
+const PANELS = { members: ["charts", "stats-toggle"], cats: ["cats", "cats-toggle"] };
+function clearPanelFilter(name) {
+  if (name === "members" && $("member-filter").value) { $("member-filter").value = ""; return true; }
+  if (name === "cats" && catFilter) { catFilter = null; return true; }
+  return false;
 }
-$("stats-toggle").addEventListener("click", () => {
-  const opening = $("charts").hidden;
-  setCharts(opening);
-  if (!opening && ($("member-filter").value || decadeFilter)) {
-    // Closing the panel also clears any member/decade filter, so the wall shows every album again.
-    $("member-filter").value = ""; decadeFilter = "";
-    renderDecades(); renderAll(false);
+function setPanel(name, remember = true) {
+  let cleared = false;
+  for (const [k, [panel, btn]] of Object.entries(PANELS)) {
+    const open = k === name;
+    if (!open && !$(panel).hidden) cleared = clearPanelFilter(k) || cleared;
+    $(panel).hidden = !open;
+    $(btn).setAttribute("aria-expanded", String(open));
   }
-});
-try { if (localStorage.getItem("aotw-charts") === "open") setCharts(true, false); } catch {}
+  if (remember) try { localStorage.setItem("aotw-panel", name || ""); } catch {}
+  if (cleared) { renderCategories(); renderAll(false); }
+}
+$("stats-toggle").addEventListener("click", () => setPanel($("charts").hidden ? "members" : null));
+$("cats-toggle").addEventListener("click", () => setPanel($("cats").hidden ? "cats" : null));
+try { const p = localStorage.getItem("aotw-panel"); if (p === "members" || p === "cats") setPanel(p, false); } catch {}
 
 // "Install app" button (Chrome, Edge, Android). On iPhone/iPad: Share → Add to Home Screen.
 let installPrompt = null;
@@ -1267,7 +1320,7 @@ $("now-pick").addEventListener("click", e => {
   const who = e.target.closest("button.who");
   if (!who) return;
   $("member-filter").value = who.dataset.member;
-  setCharts(true); showTab("members", true);
+  setPanel("members");
   renderAll(false);
   document.querySelector(".list-head").scrollIntoView({ behavior: "smooth", block: "start" });
 });

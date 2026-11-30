@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 
 CSV_PATH = "albums.csv"
-COLUMNS = ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre"]
+COLUMNS = ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre", "Artist Link"]
 
 
 def read_albums(path: str = CSV_PATH):

@@ -5,6 +5,7 @@ and tidy up artist/album names to Spotify's official spelling.
 - Runtime = total length in minutes (e.g. 41)
 - Genre   = the main artist's genres from Spotify (up to 3, separated by "; "),
             looked up together with year/runtime. Genres you type yourself are kept.
+- Artist Link = the main artist's Spotify page (so the dashboard can link to it).
 - Names   = cleaned ONCE per album, the first time its details are filled (when
             Year is still empty). After that, names you edit yourself are kept.
             Set FIX_NAMES=false to turn the name cleanup off.
@@ -130,6 +131,8 @@ def main() -> int:
             r["Runtime"] = runtime; changed = True
         if not r.get("Genre") and genre:
             r["Genre"] = genre; changed = True
+        if artist_id and not r.get("Artist Link"):
+            r["Artist Link"] = f"https://open.spotify.com/artist/{artist_id}"; changed = True
         elif not r.get("Genre"):
             no_genre += 1
         if fix_names and first_time:

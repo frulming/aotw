@@ -220,7 +220,7 @@
       <div><label for="f-artist">Artist</label><input id="f-artist" required autocomplete="off"></div>
       <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
       <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a name"><datalist id="members"></datalist></div>
-      <div class="span2"><label for="f-spotify">Spotify Link <span class="opt">(optional — Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/…"></div>
+      <div class="span2"><label for="f-spotify">Spotify or Bandcamp Link <span class="opt">(optional — in Spotify: Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/… or https://artist.bandcamp.com/album/…"></div>
       <button type="submit">Add</button>
     </form>
     <p class="form-note" id="form-note"></p>
@@ -348,9 +348,10 @@ function renderChart(c) {
 }
 
 // Exact Spotify link if one was saved, otherwise a Spotify search for "Artist Album".
+const BANDCAMP_RE = /^https:\/\/[a-z0-9-]+\.bandcamp\.com\/(album|track)\//i;
 function spotifyUrl(a) {
   const link = (a.Spotify || "").trim();
-  if (/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link)) return link;
+  if (/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link) || BANDCAMP_RE.test(link)) return link;
   return "https://open.spotify.com/search/" + encodeURIComponent(`${a.Artist} ${a["Album Name"]}`);
 }
 // The album's Spotify ID, if it has an exact album link (needed for the player).
@@ -380,8 +381,9 @@ function closePlayer() {
 
 function albumLink(a) {
   const exact = /^https:\/\//.test((a.Spotify || "").trim());
-  const href = esc(spotifyUrl(a)), tip = exact ? "Open in Spotify" : "Search Spotify";
-  const cover = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\//i.test((a.Cover || "").trim())
+  const href = esc(spotifyUrl(a));
+  const tip = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Open on Bandcamp" : exact ? "Open in Spotify" : "Search Spotify";
+  const cover = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim())
     ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="100" height="100">`
     : `<span class="cover none" aria-hidden="true">♪</span>`;
   const id = embedId(a);
@@ -480,7 +482,8 @@ const b64encode = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => 
 const cleanSpotify = v => {
   v = (v || "").trim();
   if (!v) return "";
-  if (!/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(v)) throw new Error("That Spotify link doesn't look right — it should start with https://open.spotify.com/");
+  if (!/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(v) && !BANDCAMP_RE.test(v))
+    throw new Error("That link doesn't look right — use a Spotify album link (https://open.spotify.com/album/…) or a Bandcamp album link (https://artist.bandcamp.com/album/…).");
   return v.split("?")[0];
 };
 const csvField = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;

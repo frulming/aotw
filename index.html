@@ -1242,7 +1242,15 @@ function setCharts(open, remember = true) {
   $("stats-toggle").setAttribute("aria-expanded", String(open));
   if (remember) try { localStorage.setItem("aotw-charts", open ? "open" : "closed"); } catch {}
 }
-$("stats-toggle").addEventListener("click", () => setCharts($("charts").hidden));
+$("stats-toggle").addEventListener("click", () => {
+  const opening = $("charts").hidden;
+  setCharts(opening);
+  if (!opening && ($("member-filter").value || decadeFilter)) {
+    // Closing the panel also clears any member/decade filter, so the wall shows every album again.
+    $("member-filter").value = ""; decadeFilter = "";
+    renderDecades(); renderAll(false);
+  }
+});
 try { if (localStorage.getItem("aotw-charts") === "open") setCharts(true, false); } catch {}
 
 // "Install app" button (Chrome, Edge, Android). On iPhone/iPad: Share → Add to Home Screen.

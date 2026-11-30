@@ -71,17 +71,26 @@
   /* --- newest-cover backdrop --- */
   .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
   .backdrop.on { opacity: 1; }
-  .backdrop::before { content: ""; position: absolute; inset: -80px; background-image: var(--cover-url); background-size: cover;
-    background-position: center; filter: blur(60px) saturate(1.35); transform: scale(1.1); }
+  .backdrop::before { content: ""; position: absolute; inset: -24px; background-image: var(--cover-url); background-size: cover;
+    background-position: center 30%; filter: blur(var(--backdrop-blur, 6px)) saturate(1.1); }
   .backdrop::after { content: ""; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(17,17,17,.55) 0%, rgba(17,17,17,.78) 45%, rgba(17,17,17,.92) 100%); }
+    background: linear-gradient(180deg, rgba(17,17,17,.28) 0%, rgba(17,17,17,.5) 35%, rgba(17,17,17,.78) 70%, rgba(17,17,17,.9) 100%); }
   @media (prefers-color-scheme: light) {
-    .backdrop::after { background: linear-gradient(180deg, rgba(246,246,244,.55) 0%, rgba(246,246,244,.8) 45%, rgba(246,246,244,.93) 100%); }
+    .backdrop::after { background: linear-gradient(180deg, rgba(246,246,244,.25) 0%, rgba(246,246,244,.55) 35%, rgba(246,246,244,.82) 70%, rgba(246,246,244,.92) 100%); }
   }
+  body.has-backdrop header h1, body.has-backdrop header .sub, body.has-backdrop .now-pick { text-shadow: 0 1px 12px rgba(0,0,0,.6), 0 1px 2px rgba(0,0,0,.5); }
+  @media (prefers-color-scheme: light) {
+    body.has-backdrop header h1, body.has-backdrop header .sub, body.has-backdrop .now-pick { text-shadow: 0 1px 12px rgba(255,255,255,.8); }
+  }
+  body.has-backdrop header .sub, body.has-backdrop .now-pick { color: var(--text); }
   body.has-backdrop { background: var(--bg); }
-  body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-  .now-pick { color: var(--text-2); font-size: 13px; margin: 6px 0 0; }
-  .now-pick b { color: var(--text); font-weight: 600; }
+  body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .now-pick { color: var(--text-2); font-size: 14px; margin: 6px 0 0; }
+  .now-pick a { color: var(--text); font-weight: 650; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .now-pick a:hover { color: var(--accent); }
+  .now-pick button.who { background: none; border: 0; padding: 0; font: inherit; color: var(--text); font-weight: 650; cursor: pointer;
+    border-bottom: 1px dashed currentColor; border-radius: 0; }
+  .now-pick button.who:hover { color: var(--accent); filter: none; }
   @media (prefers-reduced-transparency: reduce) { .backdrop { display: none; } }
   .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
 
@@ -498,7 +507,8 @@ function counts() {
 function renderBackdrop() {
   const newest = albums.length ? albums.reduce((a, b) => (b["#"] > a["#"] ? b : a)) : null;
   if (newest) {
-    $("now-pick").innerHTML = `Latest pick: <b>${esc(newest["Album Name"])}</b> by ${esc(newest.Artist)} · chosen by ${esc(newest["Band Member"])}`;
+    $("now-pick").innerHTML = `Latest pick: <a href="${esc(spotifyUrl(newest))}" target="_blank" rel="noopener" title="Open the album">${esc(newest["Album Name"])}</a>` +
+      ` by ${esc(newest.Artist)} · chosen by <button type="button" class="who" data-member="${esc(newest["Band Member"])}" title="Show ${esc(newest["Band Member"])}’s picks">${esc(newest["Band Member"])}</button>`;
     $("now-pick").hidden = false;
   }
   if (!SHOW_BACKDROP) return;
@@ -506,12 +516,16 @@ function renderBackdrop() {
   const pick = [...albums].sort((a, b) => b["#"] - a["#"]).find(ok);
   const bd = $("backdrop");
   if (!pick) { bd.classList.remove("on"); document.body.classList.remove("has-backdrop"); return; }
-  const url = pick.Cover.trim();
-  if (bd.dataset.url === url) return;
+  const small = pick.Cover.trim();
+  // Use a bigger version of the cover for the backdrop when one exists (Spotify 640px, Bandcamp 1200px).
+  const big = small.replace(/\/ab67616d00001e02/, "/ab67616d0000b273").replace(/_(5|16)\.jpg$/, "_10.jpg");
+  if (bd.dataset.url === small) return;
+  let url = big;
   const img = new Image();
+  img.onerror = () => { if (url !== small) { url = small; img.src = small; } };
   img.onload = () => {
     bd.style.setProperty("--cover-url", `url("${url.replace(/"/g, "%22")}")`);
-    bd.dataset.url = url;
+    bd.dataset.url = small;
     bd.classList.add("on");
     document.body.classList.add("has-backdrop");
   };
@@ -1035,6 +1049,13 @@ $("add-form").addEventListener("submit", async e => {
 refreshConnectUI();
 showTab(activeTab);
 $("player-close").addEventListener("click", closePlayer);
+$("now-pick").addEventListener("click", e => {
+  const who = e.target.closest("button.who");
+  if (!who) return;
+  $("member-filter").value = who.dataset.member;
+  renderAll(false);
+  document.querySelector(".list-head").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 $("add-open").addEventListener("click", openAddDialog);
 $("add-close").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });

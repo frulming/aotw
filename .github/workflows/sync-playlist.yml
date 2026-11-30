@@ -1,0 +1,46 @@
+name: Sync Spotify playlist
+
+# Keeps "Madame du AOTW" matching albums.csv. Runs when albums are added, edited
+# or deleted (from the dashboard, the issue form, or the other workflows), and
+# can be run by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: [albums.csv]
+  workflow_run:
+    workflows: ["Add album from issue", "Fill album covers", "Backfill Spotify links"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spotify-playlist
+  cancel-in-progress: true   # a newer run always has the latest list
+
+jobs:
+  sync:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Sync the playlist
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+        run: python3 scripts/sync_playlist.py
+
+      - name: Save the playlist link for the dashboard
+        run: |
+          git add playlist.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Save Spotify playlist link"
+          git pull --rebase
+          git push

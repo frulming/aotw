@@ -5,6 +5,7 @@
   wins and the duplicate is dropped, so links are never lost.
 """
 import csv
+import time
 from datetime import datetime, timezone
 
 CSV_PATH = "albums.csv"
@@ -46,3 +47,24 @@ def today() -> str:
         return datetime.now(ZoneInfo("America/Chicago")).date().isoformat()
     except Exception:
         return datetime.now(timezone.utc).date().isoformat()
+
+
+class RateLimited(Exception):
+    """Spotify asked us to wait longer than is sensible inside a GitHub run."""
+
+
+MAX_WAIT = 30   # seconds; Spotify sometimes asks new apps to wait for hours
+
+
+def wait_for_retry(err) -> None:
+    """Sleep for Spotify's Retry-After if it's short; otherwise give up cleanly."""
+    try:
+        secs = int(err.headers.get("Retry-After", "3"))
+    except (TypeError, ValueError):
+        secs = 3
+    if secs > MAX_WAIT:
+        hrs = secs / 3600
+        when = f"about {hrs:.0f} hour(s)" if hrs >= 1 else f"about {secs // 60 + 1} minute(s)"
+        raise RateLimited(f"Spotify is rate-limiting this app and asked to wait {when}. "
+                          "Nothing was lost — run it again later.")
+    time.sleep(secs + 1)

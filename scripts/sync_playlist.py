@@ -18,6 +18,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from csvutil import RateLimited, wait_for_retry  # noqa: E402
+
 CSV_PATH = "albums.csv"
 PLAYLIST_FILE = "playlist.json"
 NAME = os.environ.get("PLAYLIST_NAME", "Madame du AOTW")
@@ -63,14 +66,14 @@ class Spotify:
                     return json.loads(raw) if raw else {}
             except urllib.error.HTTPError as e:
                 if e.code == 429:
-                    time.sleep(int(e.headers.get("Retry-After", "3")) + 1)
+                    wait_for_retry(e)
                     continue
                 if e.code >= 500 and attempt < 4:
                     time.sleep(2)
                     continue
                 e.body = e.read().decode(errors="replace")[:400]
                 raise
-        raise RuntimeError("Spotify kept rate-limiting; try again later.")
+        raise RateLimited("Spotify kept rate-limiting. Nothing was lost — run it again later.")
 
 
 def album_track_uris(sp: Spotify, album_id: str) -> list:
@@ -171,6 +174,9 @@ def main() -> int:
                 sp.call("POST", f"/playlists/{playlist['id']}/items", {"uris": chunk})
             summary(f"✅ **{NAME}** synced — {len(wanted)} tracks from {len(seen)} albums "
                     f"(was {len(have)} tracks).")
+    except RateLimited as e:
+        summary(f"⏸️ **Playlist not synced this time.** {e}")
+        return 0
     except urllib.error.HTTPError as e:
         summary(f"❌ **Spotify refused a request** ({e.code} on {e.url.split('?')[0]}): {getattr(e, 'body', '')}")
         return 1

@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from csvutil import read_albums, write_albums  # noqa: E402
+from csvutil import RateLimited, read_albums, wait_for_retry, write_albums  # noqa: E402
 
 CSV_PATH = "albums.csv"
 COLUMNS = ["Artist", "Album Name", "Band Member", "Spotify"]
@@ -51,7 +51,7 @@ def search_albums(token: str, query: str) -> list:
                 return json.load(r).get("albums", {}).get("items", [])
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                time.sleep(int(e.headers.get("Retry-After", "3")) + 1)
+                wait_for_retry(e)
                 continue
             if e.code in (401, 403):
                 body = e.read().decode(errors="replace")[:300]
@@ -179,6 +179,9 @@ def main() -> int:
                 filled.append((r, label, note))
             else:
                 unsure.append((r, label, url, score))
+    except RateLimited as e:
+        summary(f"⏸️ **Stopped early.** {e}")
+        return 0
     except SpotifyRefused as e:
         summary(f"❌ **{e}**\n\nSpotify's developer rules changed in 2026: the account that owns the app needs "
                 "Spotify Premium, and Spotify may block searching with app-only keys. If this keeps happening, "

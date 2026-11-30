@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from csvutil import read_albums, write_albums  # noqa: E402
+from csvutil import RateLimited, read_albums, wait_for_retry, write_albums  # noqa: E402
 
 CSV_PATH = "albums.csv"
 ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(intl-[a-z]+/)?album/[A-Za-z0-9]+")
@@ -60,7 +60,7 @@ def cover_for(link: str) -> str:
                 return json.load(r).get("thumbnail_url", "") or ""
         except urllib.error.HTTPError as e:
             if e.code == 429 or e.code >= 500:
-                time.sleep(int(e.headers.get("Retry-After", "2")) + 1)
+                wait_for_retry(e)
                 continue
             return ""
         except urllib.error.URLError:
@@ -71,13 +71,17 @@ def cover_for(link: str) -> str:
 def main() -> int:
     fields, rows = read_albums()
 
-    filled, failed = 0, []
+    filled, failed, stopped = 0, [], ""
     for r in rows:
         link = (r.get("Spotify") or "").strip()
         if (r.get("Cover") or "").strip():
             continue
         if ALBUM_RE.match(link):
-            cover = cover_for(link)
+            try:
+                cover = cover_for(link)
+            except RateLimited as e:
+                stopped = str(e)
+                break
         elif BANDCAMP_RE.match(link):
             cover = bandcamp_cover(link)
         else:
@@ -94,7 +98,7 @@ def main() -> int:
     if filled:
         write_albums(fields, rows)
 
-    msg = f"Covers added: {filled}" + (f" · couldn't get a cover for {len(failed)}: " + "; ".join(failed) if failed else "")
+    msg = (f"Stopped early: {stopped} " if stopped else "") + f"Covers added: {filled}" + (f" · couldn't get a cover for {len(failed)}: " + "; ".join(failed) if failed else "")
     if any("Bandcamp" in f for f in failed):
         msg += ("\n\nTip: if Bandcamp keeps refusing, open the album page, right-click the cover → Copy Image Address, "
                 "and paste it at the end of that album's line in albums.csv.")

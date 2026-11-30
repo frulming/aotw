@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from csvutil import read_albums, write_albums  # noqa: E402
+from csvutil import RateLimited, read_albums, wait_for_retry, write_albums  # noqa: E402
 
 ALBUM_RE = re.compile(r"^https://open\.spotify\.com/(?:intl-[a-z]+/)?album/([A-Za-z0-9]+)")
 
@@ -49,13 +49,13 @@ def get(token: str, url: str) -> dict:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 429:
-                time.sleep(int(e.headers.get("Retry-After", "3")) + 1)
+                wait_for_retry(e)
                 continue
             if e.code >= 500 and attempt < 4:
                 time.sleep(2)
                 continue
             raise
-    raise RuntimeError("Spotify kept rate-limiting")
+    raise RateLimited("Spotify kept rate-limiting. Nothing was lost — run it again later.")
 
 
 def album_details(token: str, album_id: str):
@@ -84,13 +84,16 @@ def main() -> int:
         return 0
 
     fields, rows = read_albums()
-    filled, failed = 0, []
+    filled, failed, stopped = 0, [], ""
     for r in rows:
         m = ALBUM_RE.match(r.get("Spotify", ""))
         if not m or (r.get("Year") and r.get("Runtime")):
             continue
         try:
             year, runtime = album_details(token, m.group(1))
+        except RateLimited as e:
+            stopped = str(e)
+            break
         except urllib.error.HTTPError as e:
             failed.append(f"{r['Artist']} – {r['Album Name']} ({e.code})")
             continue
@@ -102,11 +105,13 @@ def main() -> int:
         if changed:
             filled += 1
             print(f"{r['Artist']} – {r['Album Name']}: {year} · {runtime} min")
-        time.sleep(0.1)
+        time.sleep(0.35)
 
     if filled:
         write_albums(fields, rows)
     msg = f"Filled release year / runtime for {filled} album(s)."
+    if stopped:
+        msg += f" Stopped early: {stopped} The ones already filled were saved."
     if failed:
         msg += f" Couldn't look up {len(failed)}: " + "; ".join(failed)
     output(bool(filled), msg)

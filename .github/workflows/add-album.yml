@@ -47,6 +47,13 @@ jobs:
         if: steps.add.outputs.added == 'true'
         run: python3 scripts/fill_covers.py
 
+      - name: Add release year and runtime
+        if: steps.add.outputs.added == 'true'
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: python3 scripts/fill_details.py
+
       - name: Commit and push
         if: steps.add.outputs.added == 'true'
         env:

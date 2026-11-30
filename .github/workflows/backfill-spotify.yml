@@ -34,6 +34,13 @@ jobs:
         if: ${{ !inputs.dry_run }}
         run: python3 scripts/fill_covers.py
 
+      - name: Add release year and runtime
+        if: ${{ !inputs.dry_run }}
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: python3 scripts/fill_details.py
+
       - name: Commit and push
         if: ${{ !inputs.dry_run }}
         run: |

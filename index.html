@@ -324,6 +324,10 @@
   .tile-title { color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile-title:hover { color: var(--accent); }
   .tile-artist { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  a.tile-artist { color: var(--text); text-decoration: none; }
+  a.tile-artist:hover { color: var(--accent); text-decoration: underline; }
+  .tile-meta .who { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+  .tile-meta .who:hover { color: var(--accent); text-decoration: underline; filter: none; }
   .tile-meta { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* --- phone layout --- */
@@ -546,7 +550,7 @@ function parseCSV(text) {
 function csvHeader(text) {
   const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim()).filter(Boolean);
   const cols = [...new Set(raw)];
-  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre"]) if (!cols.includes(c)) cols.push(c);
+  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre", "Artist Link"]) if (!cols.includes(c)) cols.push(c);
   return cols;
 }
 
@@ -909,6 +913,15 @@ function albumLink(a) {
     `</div></div>`;
 }
 
+// Artist page: saved Spotify artist link → Bandcamp artist page → Spotify artist search.
+function artistUrl(a) {
+  const saved = (a["Artist Link"] || "").trim();
+  if (/^https:\/\/open\.spotify\.com\/(intl-[a-z]+\/)?artist\/[A-Za-z0-9]+/.test(saved)) return saved;
+  const link = (a.Spotify || "").trim();
+  if (BANDCAMP_RE.test(link)) return new URL(link).origin + "/";
+  return "https://open.spotify.com/search/" + encodeURIComponent(a.Artist) + "/artists";
+}
+
 function coverHTML(a, size) {
   return /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim())
     ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="${size}" height="${size}">`
@@ -929,8 +942,8 @@ function renderWall(list) {
         </div></div>` : "";
     return `<figure class="tile">${art}${tools}<figcaption>
         <a class="tile-title" href="${href}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
-        <span class="tile-artist">${esc(a.Artist)}</span>
-        <span class="tile-meta">${esc(a["Band Member"])}${meta ? " · " + meta : ""}</span>
+        <a class="tile-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener" title="${BANDCAMP_RE.test(a.Spotify || "") ? "Artist on Bandcamp" : "Artist on Spotify"}">${esc(a.Artist)}</a>
+        <span class="tile-meta"><button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks and stats">${esc(a["Band Member"])}</button>${meta ? " · " + meta : ""}</span>
       </figcaption></figure>`;
   }).join("") : `<p class="count">No albums match.</p>`;
 }
@@ -1168,7 +1181,7 @@ async function updateAlbum(token, target, entry) {
     Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
                          Year: entry.year, Added: entry.added, Genre: entry.genre });
     if (linkChanged) {                       // new link: cover, runtime (and year, unless typed) are refetched
-      row.Cover = ""; row.Runtime = "";
+      row.Cover = ""; row.Runtime = ""; row["Artist Link"] = "";
       if (!yearTyped) row.Year = "";
     }
     const updated = toCSV(header, rows);
@@ -1324,14 +1337,15 @@ $("install-btn").addEventListener("click", async () => {
   await installPrompt.userChoice.catch(() => {});
   installPrompt = null; $("install-btn").hidden = true;
 });
-$("now-pick").addEventListener("click", e => {
-  const who = e.target.closest("button.who");
-  if (!who) return;
-  $("member-filter").value = who.dataset.member;
+// Clicking a band member's name (latest pick line or under a cover) shows their stats and picks.
+function showMember(name) {
+  $("member-filter").value = name;
   setPanel("members");
   renderAll(false);
   document.querySelector(".list-head").scrollIntoView({ behavior: "smooth", block: "start" });
-});
+}
+$("now-pick").addEventListener("click", e => { const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member); });
+$("wall").addEventListener("click", e => { const w = e.target.closest(".tile-meta button.who"); if (w) showMember(w.dataset.member); });
 $("add-open").addEventListener("click", openAddDialog);
 $("add-close").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });

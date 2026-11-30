@@ -31,6 +31,27 @@ Both ways:
 - **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben`.
 - **Duplicates:** an artist and album pair that's already on the list is not added.
 
+## Spotify playlist: Madame du AOTW
+
+The **Sync Spotify playlist** Action keeps a playlist on your Spotify account filled with every track from every album that has an exact Spotify link.
+
+- **Order:** album #1 first and the newest pick last.
+- **When it updates:** automatically whenever albums are added, edited or deleted. You can also run it any time from **Actions**.
+- **On the dashboard:** a link to the playlist appears in the All albums header after the first sync.
+
+**One-time setup:** this needs the Spotify app you made for the backfill.
+
+1. In the Spotify developer dashboard, open your app's **Settings** and check that **Redirect URIs** includes `http://127.0.0.1:8888/callback`.
+2. Download `scripts/spotify_login.py` to your computer.
+3. In Terminal, run `python3 ~/Downloads/spotify_login.py`.
+4. Paste your **Client ID** and **Client Secret** when asked.
+5. Spotify opens in your browser. Click **Agree**.
+6. Copy the refresh token that the Terminal prints.
+7. In GitHub, go to **Settings → Secrets and variables → Actions → New repository secret**. Name it `SPOTIFY_REFRESH_TOKEN` and paste the token.
+8. Go to **Actions → Sync Spotify playlist → Run workflow**.
+
+To stop the sync, delete the `SPOTIFY_REFRESH_TOKEN` secret. The playlist stays on your Spotify account and simply stops updating.
+
 ## Editing or removing albums
 
 Edit `albums.csv` directly on GitHub (click the pencil icon). If a name or title contains a comma, keep the quotes around it, e.g. `"Black Country, New Road"`.

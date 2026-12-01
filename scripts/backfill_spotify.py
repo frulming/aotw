@@ -5,6 +5,10 @@
   Anything uncertain is left blank and listed in the run summary for you to check.
 - Needs SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET (repo secrets).
 - Set DRY_RUN=true to preview matches without changing the file.
+- Set AUTO=true for the automatic runs: each album is searched only once
+  (the "Spotify Searched" column remembers which artist/album was tried, so an
+  album that isn't on Spotify isn't searched again, but fixing its name is),
+  at most MAX_AUTO albums per run, and problems never fail the workflow.
 """
 import base64
 import csv
@@ -25,6 +29,11 @@ from csvutil import RateLimited, read_albums, wait_for_retry, write_albums  # no
 CSV_PATH = "albums.csv"
 COLUMNS = ["Artist", "Album Name", "Band Member", "Spotify"]
 SUMMARY = os.environ.get("GITHUB_STEP_SUMMARY")
+MAX_AUTO = 10
+
+
+def search_key(r: dict) -> str:
+    return f"{r.get('Artist', '').strip()} – {r.get('Album Name', '').strip()}"
 
 
 def get_token(client_id: str, client_secret: str) -> str:
@@ -153,15 +162,26 @@ def md(s: str) -> str:
 def main() -> int:
     cid, secret = os.environ.get("SPOTIFY_CLIENT_ID", ""), os.environ.get("SPOTIFY_CLIENT_SECRET", "")
     dry = os.environ.get("DRY_RUN", "false").lower() == "true"
+    auto = os.environ.get("AUTO", "false").lower() == "true"
+    fail = 0 if auto else 1
+    if auto:
+        _, peek = read_albums()
+        waiting = [r for r in peek if not (r.get("Spotify") or "").strip() and r.get("Spotify Searched") != search_key(r)]
+        if not waiting:
+            print("Every album has a Spotify link or was already searched. Nothing to do.")
+            return 0
     if not cid or not secret:
         summary("❌ **Missing Spotify keys.** Add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` under "
                 "Settings → Secrets and variables → Actions.")
-        return 1
+        return fail
     try:
         token = get_token(cid, secret)
     except urllib.error.HTTPError as e:
         summary(f"❌ **Spotify rejected the keys** ({e.code}). Double-check the Client ID and Client Secret secrets.")
-        return 1
+        return fail
+    except urllib.error.URLError as e:
+        summary(f"⏸️ **Couldn't reach Spotify** ({e.reason}). Nothing changed; the next run will try again.")
+        return fail
 
     fields, rows = read_albums()
     for r in rows:
@@ -169,10 +189,16 @@ def main() -> int:
         r["Spotify"] = (r.get("Spotify") or "").strip()
 
     todo = [r for r in rows if not r["Spotify"]]
-    filled, unsure = [], []
+    if auto:
+        todo = [r for r in todo if r.get("Spotify Searched") != search_key(r)][:MAX_AUTO]
+    filled, unsure, searched = [], [], 0
+    stopped = ""
     try:
         for i, r in enumerate(todo, 1):
             url, label, score, note = find(token, r["Artist"], r["Album Name"])
+            searched += 1
+            if auto:
+                r["Spotify Searched"] = search_key(r)
             print(f"[{i}/{len(todo)}] {r['Artist']} – {r['Album Name']}: {score:.2f} {label}")
             if url and score >= 0.85:
                 r["Spotify"] = url
@@ -180,16 +206,23 @@ def main() -> int:
             else:
                 unsure.append((r, label, url, score))
     except RateLimited as e:
-        summary(f"⏸️ **Stopped early.** {e}")
-        return 0
+        stopped = f"⏸️ **Stopped early.** {e}"
+        if not auto:
+            summary(stopped)
+            return 0
     except SpotifyRefused as e:
+        if auto:
+            summary(f"⏸️ **Spotify refused the search** ({e}). Nothing changed; the next run will try again.")
+            return 0
         summary(f"❌ **{e}**\n\nSpotify's developer rules changed in 2026: the account that owns the app needs "
                 "Spotify Premium, and Spotify may block searching with app-only keys. If this keeps happening, "
                 "add links by hand instead (see the README).")
         return 1
 
-    if not dry and filled:
+    if not dry and (filled or (auto and searched)):
         write_albums(fields, rows)
+    if stopped:
+        summary(stopped)
 
     mode = "Preview only — nothing was saved." if dry else "Saved to albums.csv."
     summary(f"## Spotify backfill\n\n{mode}\n\n"
@@ -202,7 +235,9 @@ def main() -> int:
             close = url and score >= 0.5
             closest = f"[{md(label)}]({url})" if close else "_nothing close found_"
             summary(f"| {md(r['Artist'])} | {md(r['Album Name'])} | {closest} | {f'{score:.0%}' if close else '–'} |")
-        summary("\nIf a closest match is right, copy its link into the Spotify column of albums.csv.\n")
+        summary("\nIf a closest match is right, edit the album on the page (✏️) and paste that link in. "
+                "These won't be searched again unless the artist or album name changes.\n" if auto else
+                "\nIf a closest match is right, copy its link into the Spotify column of albums.csv.\n")
     if filled:
         summary("### ✅ Linked\n\n| Artist | Album | Matched on Spotify | Note |\n|---|---|---|---|")
         for r, label, note in filled:

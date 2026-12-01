@@ -30,6 +30,7 @@ Both ways:
 - **New band member:** a new name is added to the dashboard automatically.
 - **Capitalisation:** names are matched regardless of case, so `ben` is saved as `Ben`.
 - **Duplicates:** an artist and album pair that's already on the list is not added.
+- **No link?** Leave the Spotify box empty and the next run searches Spotify for the album. It saves the link only when the artist and album name clearly match; the cover and details follow in the same run. Each album is searched once (the `Spotify Searched` column remembers what was tried), so albums that aren't on Spotify aren't searched every day. If no match was found, the run summary under **Actions** shows the closest result. Paste the right link in with ✏️ → Edit, or fix a typo in the artist or album name and it will be searched again.
 
 ## Release year, runtime, genre and date added
 

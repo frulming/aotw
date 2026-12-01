@@ -44,6 +44,15 @@ jobs:
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: python3 scripts/add_album.py
 
+      - name: Find the Spotify link if none was given
+        if: steps.add.outputs.added == 'true'
+        continue-on-error: true
+        env:
+          AUTO: "true"
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: python3 scripts/backfill_spotify.py
+
       - name: Add the album cover (if it has a Spotify link)
         if: steps.add.outputs.added == 'true'
         run: python3 scripts/fill_covers.py

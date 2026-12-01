@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Find Spotify links for albums saved without one
+        continue-on-error: true
+        env:
+          AUTO: "true"
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+        run: python3 scripts/backfill_spotify.py
+
       - name: Look up covers for albums with a Spotify link
         id: covers
         run: python3 scripts/fill_covers.py

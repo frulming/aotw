@@ -883,15 +883,17 @@ function showCat(t, remember = false) {
 function renderMemberStats() {
   const who = $("member-filter").value, box = $("mstats");
   $("member-hint").hidden = !!who;
-  if (!who) { box.hidden = true; box.innerHTML = ""; return; }
-  const mine = albums.filter(a => a["Band Member"] === who);
-  if (!mine.length) { box.hidden = true; return; }
+  // No one selected: the same breakdown for the whole list (without "Picks", which would just be the total).
+  const mine = who ? albums.filter(a => a["Band Member"] === who) : albums;
+  if (!mine.length) { box.hidden = true; box.innerHTML = ""; return; }
   const share = Math.round(mine.length / albums.length * 100);
   const withRun = mine.filter(a => /^\d+$/.test(a.Runtime || ""));
   const withYear = mine.filter(a => yearOf(a));
   const mins = withRun.reduce((t, a) => t + +a.Runtime, 0);
   const longest = withRun.reduce((m, a) => (!m || +a.Runtime > +m.Runtime ? a : m), null);
   const oldest = withYear.reduce((m, a) => (!m || yearOf(a) < yearOf(m) ? a : m), null);
+  const newest = withYear.reduce((m, a) => (!m || yearOf(a) > yearOf(m) ? a : m), null);
+  const picks = who ? "picks" : "albums";
   const avgYear = withYear.length ? Math.round(withYear.reduce((t, a) => t + yearOf(a), 0) / withYear.length) : null;
   const dec = new Map(); withYear.forEach(a => dec.set(decadeOf(a), (dec.get(decadeOf(a)) || 0) + 1));
   const fav = [...dec.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -899,20 +901,21 @@ function renderMemberStats() {
   const dash = "—";
   box.innerHTML = `
     <div class="mstats-head">
-      <h3>${esc(who)}</h3>
-      <button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>
+      <h3>${who ? esc(who) : "Everyone"}</h3>
+      ${who ? `<button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>` : ""}
     </div>
     <div class="mstats-grid">
-      ${t("Picks", `${mine.length}<small>${share}% of all</small>`)}
+      ${who ? t("Picks", `${mine.length}<small>${share}% of all</small>`) : ""}
       ${t("Hours of music", withRun.length ? `${(mins / 60).toFixed(mins < 600 ? 1 : 0)}` : dash, withRun.length ? `avg ${Math.round(mins / withRun.length)} min per album` : "")}
-      ${t("Favorite decade", fav ? `${fav[0]}s` : dash, fav ? `${fav[1]} of ${withYear.length} picks` : "")}
+      ${t("Favorite decade", fav ? `${fav[0]}s` : dash, fav ? `${fav[1]} of ${withYear.length} ${picks}` : "")}
       ${t("Average release year", avgYear ?? dash)}
-      ${t("Longest pick", longest ? `${longest.Runtime}<small>min</small>` : dash, longest ? `${longest["Album Name"]} — ${longest.Artist}` : "")}
+      ${t(who ? "Longest pick" : "Longest album", longest ? `${longest.Runtime}<small>min</small>` : dash, longest ? `${longest["Album Name"]} — ${longest.Artist}` : "")}
       ${t("Oldest album", oldest ? oldest.Year : dash, oldest ? `${oldest["Album Name"]} — ${oldest.Artist}` : "")}
+      ${who ? "" : t("Newest album", newest ? newest.Year : dash, newest ? `${newest["Album Name"]} — ${newest.Artist}` : "")}
     </div>
-    ${withYear.length < mine.length ? `<p class="mstats-note">Release years and runtimes fill in from Spotify; ${mine.length - withYear.length} of ${esc(who)}’s picks don’t have them yet.</p>` : ""}`;
+    ${withYear.length < mine.length ? `<p class="mstats-note">Release years and runtimes fill in from Spotify; ${mine.length - withYear.length} of ${who ? esc(who) + "’s picks" : "the albums"} don’t have them yet.</p>` : ""}`;
   box.hidden = false;
-  $("mstats-close").addEventListener("click", () => { $("member-filter").value = ""; renderAll(false); });
+  if (who) $("mstats-close").addEventListener("click", () => { $("member-filter").value = ""; renderAll(false); });
 }
 
 function renderChart(c) {

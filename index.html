@@ -906,7 +906,7 @@ function renderMemberStats() {
     </div>
     <div class="mstats-grid">
       ${who ? t("Picks", `${mine.length}<small>${share}% of all</small>`) : ""}
-      ${t("Hours of music", withRun.length ? `${(mins / 60).toFixed(mins < 600 ? 1 : 0)}` : dash, withRun.length ? `avg ${Math.round(mins / withRun.length)} min per album` : "")}
+      ${!who ? "" : t("Hours of music", withRun.length ? `${(mins / 60).toFixed(mins < 600 ? 1 : 0)}` : dash, withRun.length ? `avg ${Math.round(mins / withRun.length)} min per album` : "")}
       ${t("Favorite decade", fav ? `${fav[0]}s` : dash, fav ? `${fav[1]} of ${withYear.length} ${picks}` : "")}
       ${t("Average release year", avgYear ?? dash)}
       ${t(who ? "Longest pick" : "Longest album", longest ? `${longest.Runtime}<small>min</small>` : dash, longest ? `${longest["Album Name"]} — ${longest.Artist}` : "")}

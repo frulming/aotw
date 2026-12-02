@@ -1161,6 +1161,9 @@ function note(html, cls = "") { $("form-note").className = "form-note " + cls; $
 
 function refreshConnectUI() {
   const has = !!store.get();
+  // Only browsers with a connected GitHub token see the add button (the pencils follow canEdit()).
+  // Visitors get a read-only page. To connect a new device, open the page with #connect on the end.
+  $("add-open").hidden = !has;
   $("connect-summary").textContent = has ? "✓ Connected to GitHub — albums save instantly" : "Connect GitHub to add albums with one click";
   $("token-forget").hidden = !has;
   $("token").value = "";
@@ -1559,6 +1562,16 @@ function showMember(name) {
 $("now-pick").addEventListener("click", e => { const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member); });
 $("wall").addEventListener("click", e => { const w = e.target.closest(".tile-meta button.who"); if (w) showMember(w.dataset.member); });
 $("add-open").addEventListener("click", openAddDialog);
+// Secret door: frulming.github.io/aotw/#connect opens the token box on a device that isn't connected yet.
+function openConnectFromHash() {
+  if (location.hash !== "#connect") return;
+  history.replaceState(null, "", location.pathname + location.search);
+  openAddDialog();
+  $("connect").open = true;
+  setTimeout(() => $("token").focus(), 50);
+}
+window.addEventListener("hashchange", openConnectFromHash);
+openConnectFromHash();
 $("add-close").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });
 

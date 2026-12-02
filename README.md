@@ -21,7 +21,7 @@ Every album the band has passed around: the artist, the album, and which band me
 - give it access to this repo only
 - set **Contents** to **Read and write**
 
-The token stays in that browser only and is never saved in the repo. After that, fill in Artist, Album Name and Band Member and click **Add**. The album is saved straight to `albums.csv`: no issue and no title. Each person who wants one-click adding connects once in their own browser.
+The token stays in that browser only and is never saved in the repo. Visitors without a token see a read-only page with no add button or ✏️ pencils. To connect a new phone or computer, open the page with `#connect` on the end of the address (`…/aotw/#connect`) and paste the token there. After that, fill in Artist, Album Name and Band Member and click **Add**. The album is saved straight to `albums.csv`: no issue and no title. Each person who wants one-click adding connects once in their own browser.
 
 **Without a token:** clicking **Add** opens a pre-filled GitHub issue. Press **Create** and the Action saves the album within about a minute and closes the issue. You can also start from **Issues → New issue → Add an album**.
 

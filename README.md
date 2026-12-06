@@ -87,3 +87,11 @@ To stop the sync, delete the `SPOTIFY_REFRESH_TOKEN` secret. The playlist stays 
 ## Editing or removing albums
 
 Edit `albums.csv` directly on GitHub (click the pencil icon). If a name or title contains a comma, keep the quotes around it, e.g. `"Black Country, New Road"`.
+
+## Band Picker (private)
+
+The spin wheel from the old `band-picker` repo now lives in `picker/` at `…/aotw/picker/`. Only browsers with your GitHub token connected see the **🎡 Band Picker** button. Anyone else who opens the address gets a "this page is private" note. It uses the same token as the album page, and its list and picks are saved in `picker/bands.csv` and `picker/picked.json`.
+
+After a spin, tap **Yes** to take it off the wheel, then **Make it the Album of the Week →** to open the add form with the artist and album already filled in.
+
+The repo is public, so `picker/bands.csv` itself can be read on GitHub by anyone who goes looking. The page just doesn't show it.

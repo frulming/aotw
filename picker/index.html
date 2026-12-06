@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Band Picker</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AOTW">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  :root { --bg:#111418; --card:#1b2027; --text:#e8eaed; --muted:#8b939e; --accent:#ff6b3d; --ok:#3ccf7a; --err:#ff5c5c; --line:#333a44; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif;
+         padding:max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  /* Album-art background. No CSS filter or negative z-index here: iPhone Safari can drop those on big fixed layers.
+     The dark gradient keeps text readable; the card's backdrop blur softens the art behind it. */
+  #bg { position:fixed; top:0; right:0; bottom:0; left:0; z-index:0; pointer-events:none;
+        background-color:var(--bg); background-position:center; background-size:cover; background-repeat:no-repeat;
+        opacity:0; transition:opacity .9s ease; -webkit-transform:translateZ(0); transform:translateZ(0); }
+  #bg.on { opacity:1; }
+  /* While a cover is showing, let it come through the card too (that's most of the screen on a phone). */
+  body.has-art .card { background:rgba(18,21,26,.58); -webkit-backdrop-filter:blur(22px) saturate(1.2); backdrop-filter:blur(22px) saturate(1.2); }
+  .art-link { display:inline-block; margin-top:10px; font-size:.8rem; color:var(--muted); text-decoration:none; }
+  .art-link:hover { color:var(--text); }
+  .card { position:relative; z-index:1; transition:background-color .9s ease;
+         background:rgba(27,32,39,.86); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-radius:16px; padding:28px 24px; width:100%; max-width:520px; text-align:center; }
+  h1 { margin:0 0 4px; font-size:1.4rem; }
+  .count { color:var(--muted); font-size:.9rem; margin-bottom:12px; }
+
+  /* prize wheel */
+  .wheel-wrap { position:relative; width:min(340px, 100%); aspect-ratio:1; margin:14px auto 18px; }
+  #wheelCanvas { width:100%; height:100%; display:block; border-radius:50%; cursor:pointer;
+                 box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .pointer { position:absolute; left:50%; top:-8px; transform:translateX(-50%); width:0; height:0; z-index:2;
+             border-left:14px solid transparent; border-right:14px solid transparent; border-top:28px solid #fff;
+             filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); pointer-events:none; }
+  .hub { position:absolute; left:50%; top:50%; width:27%; height:27%; transform:translate(-50%,-50%);
+         border-radius:50%; background:#2e3192; border:4px solid #c9ccd6; color:#f2687a; padding:0;
+         font:800 clamp(1rem, 5.5vw, 1.65rem)/1 Impact, 'Arial Narrow Bold', 'Helvetica Neue', system-ui, sans-serif;
+         letter-spacing:.03em; box-shadow:0 4px 14px rgba(0,0,0,.45); transition:transform .15s; }
+  .hub:hover:not(:disabled) { transform:translate(-50%,-50%) scale(1.05); }
+  .hub:disabled { opacity:.55; cursor:default; }
+
+  .pick { min-height:70px; display:flex; align-items:center; justify-content:center;
+          font-size:1.8rem; font-weight:700; line-height:1.2; margin-bottom:16px; word-break:break-word; }
+  .pick.empty { color:var(--muted); font-size:1rem; font-weight:400; }
+  .pick-wrap { display:flex; align-items:center; justify-content:center; gap:18px; margin-bottom:16px; }
+  .pick-wrap .pick { margin-bottom:0; }
+  .cover-link { display:none; flex:none; border-radius:10px; line-height:0; }
+  .cover { width:120px; height:120px; object-fit:cover; border-radius:10px; opacity:0; transform:scale(.92);
+           box-shadow:0 8px 24px rgba(0,0,0,.55); transition:opacity .6s ease, transform .6s ease; }
+  .pick-wrap.has-cover .cover-link { display:block; }
+  .pick-wrap.has-cover .cover.shown { opacity:1; transform:none; }
+  .pick-wrap.has-cover .pick { justify-content:flex-start; text-align:left; font-size:1.5rem; }
+  @media (max-width:380px) { .cover { width:96px; height:96px; } .pick-wrap.has-cover .pick { font-size:1.25rem; } }
+  .album { font-size:1.1rem; font-weight:400; font-style:italic; color:var(--muted); margin-top:6px; }
+  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  button { border:0; border-radius:10px; padding:14px 22px; font-size:1rem; font-weight:600; cursor:pointer; color:#fff; font-family:inherit; }
+  button:disabled { opacity:.4; cursor:default; }
+  .primary { background:var(--accent); }
+  .yes { background:var(--ok); color:#06210f; min-width:140px; }
+  .ghost { background:transparent; color:var(--muted); border:1px solid var(--line); padding:8px 14px; font-size:.85rem; font-weight:500; }
+  .danger { color:var(--err); border-color:#5a2a2a; }
+  .hidden { display:none !important; }
+  .back { position:absolute; top:14px; left:16px; color:var(--muted); text-decoration:none; font-size:.85rem; }
+  .back:hover { color:var(--text); }
+  .gate { padding:30px 6px 10px; }
+  .gate p { color:var(--muted); margin:10px 0 20px; }
+  .gate a.primary { display:inline-block; text-decoration:none; color:#fff; border-radius:10px; padding:12px 20px; font-weight:600; }
+  .aotw-link { display:inline-block; margin-top:12px; color:var(--accent); font-weight:600; text-decoration:none; }
+  .hint { color:var(--muted); font-size:.85rem; margin-top:12px; }
+  .status { min-height:1.2em; margin-top:14px; font-size:.85rem; color:var(--muted); }
+  .status.err { color:var(--err); }
+
+  .banner { display:flex; gap:10px; align-items:center; justify-content:space-between; text-align:left;
+            background:#3a2e12; color:#ffd479; border-radius:10px; padding:10px 12px; font-size:.85rem; margin-bottom:16px; }
+  .banner.expired { background:#3a1616; color:#ff8a8a; }
+  .banner button { flex:none; padding:6px 10px; font-size:.8rem; color:inherit; border-color:currentColor; }
+
+  details { margin-top:22px; text-align:left; color:var(--muted); font-size:.9rem; }
+  summary { cursor:pointer; }
+  ul { padding-left:20px; max-height:200px; overflow:auto; }
+  li { margin:4px 0; }
+  li button { margin-left:8px; padding:2px 8px; font-size:.75rem; }
+  .footer { margin-top:20px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+
+  .panel { text-align:left; background:#151a20; border-radius:12px; padding:16px; margin-top:20px; font-size:.9rem; }
+  .panel label { display:block; margin:10px 0 4px; color:var(--muted); }
+  .panel input { width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); background:#0d1014; color:var(--text); font-size:.95rem; font-family:inherit; }
+  .panel .row { justify-content:flex-start; margin-top:14px; }
+  .panel .row button { padding:10px 16px; font-size:.9rem; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .panel-head button { padding:4px 10px; }
+  .sub { color:var(--muted); margin-top:6px; }
+
+  /* browse list */
+  .entries { list-style:none; padding:0; margin:12px 0 0; max-height:360px; overflow:auto; }
+  .entry { display:flex; align-items:center; gap:8px; padding:8px 4px; border-bottom:1px solid #232a33; margin:0; }
+  .entry .name { flex:1; min-width:0; color:var(--text); }
+  .entry .name em { display:block; color:var(--muted); font-size:.85rem; }
+  .entry button { margin:0; padding:5px 10px; font-size:.78rem; flex:none; }
+  .chip { flex:none; font-size:.7rem; padding:2px 8px; border-radius:99px; background:#1f3a2a; color:var(--ok); }
+  .entry.editing { flex-wrap:wrap; }
+  .entry.editing input { flex:1 1 140px; padding:8px; }
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<div class="card">
+  <a class="back" href="../">← Album of the Week</a>
+  <div class="gate hidden" id="gate">
+    <h1>Band Picker</h1>
+    <p>This page is private. Connect your GitHub token on Album of the Week to use it on this device.</p>
+    <a class="primary" href="../#connect">Connect on Album of the Week</a>
+  </div>
+  <div id="app">
+  <div class="banner hidden" id="tokenBanner">
+    <span id="tokenMsg"></span>
+    <button class="ghost" id="bannerSettings">Settings</button>
+  </div>
+
+  <h1>Band Picker</h1>
+  <div class="count" id="count">Loading…</div>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheelCanvas" aria-hidden="true"></canvas>
+    <button class="hub" id="hub" aria-label="Spin the wheel">SPIN</button>
+  </div>
+
+  <div class="pick-wrap" id="pickWrap">
+    <a class="cover-link" id="coverLink" target="_blank" rel="noopener" title="Open in Apple Music">
+      <img class="cover" id="cover" alt="">
+    </a>
+    <div class="pick empty" id="pick">Tap SPIN to start</div>
+  </div>
+
+  <div class="row hidden" id="choiceRow">
+    <button class="yes" id="yesBtn">Yes</button>
+  </div>
+  <div class="hint hidden" id="spinHint">Not feeling it? Tap SPIN again.</div>
+  <a class="art-link hidden" id="artLink" target="_blank" rel="noopener">Open in Apple Music ↗</a>
+  <div><a class="aotw-link hidden" id="aotwLink" href="../">Make it the Album of the Week →</a></div>
+
+  <div class="status" id="status"></div>
+
+  <details>
+    <summary>Already picked (<span id="pickedCount">0</span>)</summary>
+    <ul id="pickedList"></ul>
+  </details>
+
+  <div class="footer">
+    <button class="ghost" id="addBtn">+ Add artist</button>
+    <button class="ghost" id="browseBtn">Browse list</button>
+    <button class="ghost" id="refreshBtn">Refresh</button>
+    <button class="ghost" id="resetBtn">Reset all picks</button>
+    <button class="ghost" id="settingsBtn">Settings</button>
+  </div>
+  <div class="hint" style="font-size:.7rem;opacity:.6">Version 2026-12-02 · part of Album of the Week</div>
+
+  <div class="panel hidden" id="addForm">
+    <strong>Add an artist</strong>
+    <label for="artistInput">Artist / Band</label>
+    <input id="artistInput" placeholder="e.g. Tool" autocomplete="off">
+    <label for="albumInput">Album (optional)</label>
+    <input id="albumInput" placeholder="Leave blank for the artist in general" autocomplete="off">
+    <div class="row">
+      <button class="primary" id="saveAdd">Add to list</button>
+      <button class="ghost" id="cancelAdd">Cancel</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="browse">
+    <div class="panel-head">
+      <strong>Full list <span class="sub" id="browseCount" style="font-weight:400"></span></strong>
+      <button class="ghost" id="closeBrowse">Close</button>
+    </div>
+    <input id="searchInput" placeholder="Search artists or albums…" autocomplete="off" style="margin-top:12px">
+    <ul class="entries" id="entries"></ul>
+  </div>
+
+  <div class="panel hidden" id="setup">
+    <strong>GitHub token</strong>
+    <div class="sub">Band Picker uses the same token as Album of the Week, so a new token saved here works on both.</div>
+    <input id="repoInput" type="hidden">
+    <label for="tokenInput">GitHub token</label>
+    <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off">
+    <label for="tokenExpInput">Token expires on (for the reminder)</label>
+    <input id="tokenExpInput" type="date">
+    <div class="row">
+      <button class="primary" id="saveSetup">Save</button>
+      <button class="ghost" id="forgetSetup">Forget token on this device</button>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script>
+// Lives in the Album of the Week repo, in the picker/ folder.
+const REPO = 'frulming/aotw';
+const DIR = 'picker/';
+const AOTW_TOKEN = 'aotw-github-token';   // shared with the Album of the Week page
+const PICKS_FILE = 'picked.json';
+const BANDS_FILE = 'bands.csv';
+const REMIND_DAYS = 14;
+const $ = id => document.getElementById(id);
+
+let allBands = [];      // [{band, album, key}] from bands.csv
+let bandsSha = null;    // GitHub needs this to update bands.csv
+let picked = [];        // shared list of picked keys, from picked.json
+let pickedSha = null;   // GitHub needs this to update picked.json
+let current = null;     // the entry currently shown after a spin
+let busy = false;
+
+// ---------- settings (stored only in this browser) ----------
+function getSetting(k) { try { return localStorage.getItem('bandPicker.' + k) || ''; } catch { return ''; } }
+function setSetting(k, v) { try { v ? localStorage.setItem('bandPicker.' + k, v) : localStorage.removeItem('bandPicker.' + k); } catch {} }
+
+function guessRepo() {
+  // On GitHub Pages the URL looks like https://owner.github.io/repo/
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  const repo = location.pathname.split('/').filter(Boolean)[0];
+  return m && repo ? `${m[1]}/${repo}` : '';
+}
+function repo() { return REPO; }
+function token() { try { return localStorage.getItem(AOTW_TOKEN) || getSetting('token'); } catch { return ''; } }
+function setToken(v) { try { v ? localStorage.setItem(AOTW_TOKEN, v) : localStorage.removeItem(AOTW_TOKEN); } catch {} setSetting('token', ''); }
+
+// ---------- GitHub API ----------
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64decode(b64) {
+  const bin = atob(b64.replace(/\n/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function apiHeaders() {
+  const h = { 'Accept': 'application/vnd.github+json' };
+  if (token()) h['Authorization'] = 'Bearer ' + token();
+  return h;
+}
+const REFUSED = 'GitHub refused the token. It may have expired. Check it in Settings.';
+
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${repo()}/contents/${DIR}${path}`,
+                        { cache: 'no-store', ...opts, headers: apiHeaders() });
+  if (token()) noteExpiry(r);
+  return r;
+}
+
+// GitHub may report when the token expires; if it does, remember it for the reminder.
+function noteExpiry(r) {
+  const h = r.headers && r.headers.get('github-authentication-token-expiration');
+  if (!h) return;
+  let d = new Date(h.replace(' UTC', 'Z').replace(/^(\d{4}-\d\d-\d\d) /, '$1T'));
+  if (isNaN(d)) d = new Date(h);
+  if (isNaN(d)) return;
+  setSetting('tokenExpires', d.toISOString().slice(0, 10));
+  checkToken();
+}
+
+async function loadPicks() {
+  if (!repo()) throw new Error('Set your repository in Settings.');
+  const r = await gh(`${PICKS_FILE}?t=${Date.now()}`);
+  if (r.status === 404) { picked = []; pickedSha = null; return; }   // not created yet
+  if (r.status === 401) throw new Error(REFUSED);
+  if (!r.ok) throw new Error(`Couldn't read picks from GitHub (${r.status}).`);
+  const data = await r.json();
+  pickedSha = data.sha;
+  try { picked = JSON.parse(b64decode(data.content)); } catch { picked = []; }
+  if (!Array.isArray(picked)) picked = [];
+}
+
+async function savePicks(newList, message) {
+  const body = { message, content: b64encode(JSON.stringify(newList, null, 2) + '\n') };
+  if (pickedSha) body.sha = pickedSha;
+  const r = await gh(PICKS_FILE, { method: 'PUT', body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) return false;   // another device saved first
+  if (r.status === 401 || r.status === 403) throw new Error(REFUSED);
+  if (!r.ok) throw new Error(`Couldn't save to GitHub (${r.status}).`);
+  pickedSha = (await r.json()).content.sha;
+  picked = newList;
+  return true;
+}
+
+function needToken() {
+  if (!token()) { openSetup(); throw new Error('Connect this device to GitHub first.'); }
+}
+
+// Re-read the latest picks, apply a change, save; retry if another device saved in between.
+async function updatePicks(change, message) {
+  needToken();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await loadPicks();
+    if (await savePicks(change([...picked]), message)) return;
+  }
+  throw new Error('The list kept changing. Try again.');
+}
+
+// Reads bands.csv from the repo itself, so changes show up right away.
+// Falls back to the copy served by GitHub Pages if the API can't be reached.
+async function loadBandsText() {
+  if (repo()) {
+    try {
+      const r = await gh(`${BANDS_FILE}?t=${Date.now()}`);
+      if (r.ok) { const d = await r.json(); bandsSha = d.sha; return b64decode(d.content); }
+    } catch {}
+  }
+  const r = await fetch(BANDS_FILE + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('Couldn\'t load bands.csv.');
+  return r.text();
+}
+
+function csvCell(s) { return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function toCSV(list) { return 'Artist,Album\n' + list.map(e => csvCell(e.band) + ',' + csvCell(e.album || '')).join('\n') + '\n'; }
+
+// Re-read the latest bands.csv, apply a change to its entries, save; retry on conflicts.
+async function updateBands(change, message) {
+  needToken();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    bandsSha = null;
+    const text = await loadBandsText();
+    if (!bandsSha) throw new Error('Couldn\'t read bands.csv from GitHub. Check the repository in Settings.');
+    const out = toCSV(change(parseCSV(text)));
+    const r = await gh(BANDS_FILE, { method: 'PUT',
+      body: JSON.stringify({ message, content: b64encode(out), sha: bandsSha }) });
+    if (r.status === 409 || r.status === 422) continue;
+    if (r.status === 401 || r.status === 403) throw new Error(REFUSED);
+    if (!r.ok) throw new Error(`Couldn't save to GitHub (${r.status}).`);
+    bandsSha = (await r.json()).content.sha;
+    allBands = parseCSV(out);
+    return;
+  }
+  throw new Error('The list kept changing. Try again.');
+}
+
+// ---------- entries ----------
+function keyOf(band, album) { return album ? `${band} — ${album}` : band; }
+function mk(band, album) { return { band, album: album || '', key: keyOf(band, album) }; }
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// Splits one CSV line into cells, handling "quoted, values".
+function splitCSVLine(line) {
+  const cells = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { cells.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cells.push(cur);
+  return cells.map(s => s.trim());
+}
+
+// Column A = band/artist, column B = album (optional). Each row is one pick.
+function parseCSV(text) {
+  const seen = new Set(), entries = [];
+  text.replace(/^﻿/, '').split(/\r?\n/).forEach((line, i) => {
+    const [band = '', album = ''] = splitCSVLine(line);
+    if (!band) return;
+    if (i === 0 && /^(bands?|artists?|names?|bands?\s*\/\s*artists?)$/i.test(band)) return;
+    const e = mk(band, album);
+    if (seen.has(e.key)) return;
+    seen.add(e.key);
+    entries.push(e);
+  });
+  return entries;
+}
+
+async function addBand(band, album) {
+  const key = keyOf(band, album);
+  await updateBands(list => {
+    if (list.some(e => same(e.key, key))) throw new Error(`"${key}" is already on the list.`);
+    return [...list, mk(band, album)];
+  }, `Add ${key}`);
+  return key;
+}
+
+async function editEntry(oldKey, band, album) {
+  const newKey = keyOf(band, album);
+  await updateBands(list => {
+    const i = list.findIndex(e => e.key === oldKey);
+    if (i < 0) throw new Error(`"${oldKey}" isn't on the list anymore.`);
+    if (list.some((e, j) => j !== i && same(e.key, newKey))) throw new Error(`"${newKey}" is already on the list.`);
+    const next = [...list]; next[i] = mk(band, album); return next;
+  }, `Edit ${oldKey} → ${newKey}`);
+  // Keep a picked entry picked under its new name.
+  if (newKey !== oldKey) {
+    await loadPicks();
+    if (picked.includes(oldKey))
+      await updatePicks(l => l.map(x => x === oldKey ? newKey : x), `Rename pick ${oldKey} → ${newKey}`);
+  }
+  if (current && current.key === oldKey) showMessage('Tap SPIN to start');
+  return newKey;
+}
+
+async function deleteEntry(key) {
+  await updateBands(list => {
+    if (!list.some(e => e.key === key)) throw new Error(`"${key}" isn't on the list anymore.`);
+    return list.filter(e => e.key !== key);
+  }, `Remove ${key}`);
+  await loadPicks();
+  if (picked.includes(key)) await updatePicks(l => l.filter(x => x !== key), `Remove pick ${key}`);
+  if (current && current.key === key) showMessage('Tap SPIN to start');
+}
+
+function remaining() { const p = new Set(picked); return allBands.filter(e => !p.has(e.key)); }
+
+// ---------- album art background ----------
+// Looks up cover art with Apple's free iTunes Search API (no account or key needed).
+const artCache = new Map();
+let artToken = 0;
+
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = 'bpArt' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const done = () => { clearTimeout(timer); delete window[cb]; s.remove(); };
+    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, 6000);
+    window[cb] = data => { done(); resolve(data); };
+    s.onerror = () => { done(); reject(new Error('failed')); };
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/&/g, 'and').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
+function sameArtist(found, wanted) {
+  const n = norm(found), b = norm(wanted);
+  if (!n || !b) return false;
+  if (n === b) return true;
+  return b.length >= 5 && n.length >= 5 && (n.includes(b) || b.includes(n));
+}
+
+// Each source returns { img, url, source } or null; failures are noted for the status line.
+let artProblems = [];
+
+async function itunesArt(entry) {
+  const term = encodeURIComponent(entry.album ? `${entry.band} ${entry.album}` : entry.band);
+  const url = `https://itunes.apple.com/search?term=${term}&media=music&entity=album&limit=25&country=US`;
+  let d = null;
+  try {                                    // first try a normal request…
+    const r = await fetch(url, { cache: 'no-store' });
+    if (r.ok) d = await r.json();
+  } catch {}
+  if (!d) {                                // …then the script-tag method
+    try { d = await jsonp(url); } catch { artProblems.push('Apple unreachable'); return null; }
+  }
+  const mine = (d.results || []).filter(r => r.artworkUrl100 && sameArtist(r.artistName, entry.band));
+  const albums = mine.filter(r => (r.trackCount || 0) >= 6);   // prefer full albums over singles
+  const a = norm(entry.album);
+  const hit = (a && mine.find(r => norm(r.collectionName).includes(a) || a.includes(norm(r.collectionName))))
+           || albums[0] || mine[0];
+  if (!hit) { artProblems.push('no Apple match'); return null; }
+  return { img: hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/1200x1200bb.'), url: hit.collectionViewUrl, source: 'Apple Music' };
+}
+
+async function deezerArt(entry) {
+  const a = norm(entry.album);
+  const matchAlbum = (list, title) => a && list.find(r => norm(title(r)).includes(a) || a.includes(norm(title(r))));
+  const toArt = r => ({ img: r.cover_xl || r.cover_big, url: r.link, source: 'Deezer' });
+  try {
+    // 1) Search albums by name.
+    const q = encodeURIComponent(entry.album ? `${entry.band} ${entry.album}` : entry.band);
+    const d = await jsonp(`https://api.deezer.com/search/album?q=${q}&limit=50&output=jsonp`);
+    const mine = (d.data || []).filter(r => (r.cover_xl || r.cover_big) && sameArtist(r.artist && r.artist.name, entry.band));
+    const hit = matchAlbum(mine, r => r.title) || (!a && (mine.find(r => (r.nb_tracks || 0) >= 6) || mine[0]));
+    if (hit) return toArt(hit);
+
+    // 2) Find the artist, then pick from their own album list.
+    const ad = await jsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(entry.band)}&limit=10&output=jsonp`);
+    const artist = (ad.data || []).find(r => sameArtist(r.name, entry.band));
+    if (!artist) { artProblems.push('artist not on Deezer'); return null; }
+    const al = await jsonp(`https://api.deezer.com/artist/${artist.id}/albums?limit=100&output=jsonp`);
+    const albums = (al.data || []).filter(r => r.cover_xl || r.cover_big);
+    if (!albums.length) { artProblems.push('no Deezer albums'); return null; }
+    const full = albums.filter(r => r.record_type === 'album');
+    const pick = matchAlbum(albums, r => r.title)
+              || (full.length ? full : albums).slice().sort((x, y) => (y.fans || 0) - (x.fans || 0))[0];
+    return toArt(pick);
+  } catch { artProblems.push('Deezer unreachable'); return null; }
+}
+
+function findArt(entry) {
+  if (artCache.has(entry.key)) return artCache.get(entry.key);
+  const job = (async () => {
+    artProblems = [];
+    // Ask both at once so a slow or blocked source doesn't hold things up; prefer Apple's match.
+    const apple = itunesArt(entry).catch(() => null), deezer = deezerArt(entry).catch(() => null);
+    const art = (await apple) || (await deezer);
+    if (!art && artProblems.some(p => p.includes('unreachable'))) artCache.delete(entry.key);  // retry next time
+    return art;
+  })();
+  artCache.set(entry.key, job);
+  return job;
+}
+
+function preload(src) {
+  return new Promise(res => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = src; });
+}
+
+// Starts the lookup early (during the spin) so the cover is ready when the wheel stops.
+function prefetchArt(entry) { findArt(entry).then(a => a && preload(a.img)); }
+
+async function showArt(entry) {
+  const mine = ++artToken;
+  const art = await findArt(entry);
+  if (mine !== artToken) return;
+  if (!art) {
+    if (!$('status').classList.contains('err')) setStatus(`No cover found (${artProblems.join(', ') || 'no match'}).`);
+    return;
+  }
+  if (!(await preload(art.img))) { if (!$('status').classList.contains('err')) setStatus('Found a cover but it wouldn\'t load.'); return; }
+  if (mine !== artToken) return;
+  $('bg').style.backgroundImage = `linear-gradient(rgba(17,20,24,.45), rgba(17,20,24,.7)), url("${art.img}")`;
+  $('bg').classList.add('on');
+  document.body.classList.add('has-art');
+  $('cover').src = art.img;
+  $('cover').alt = `Album cover: ${entry.key}`;
+  if (art.url) { $('coverLink').href = art.url; } else { $('coverLink').removeAttribute('href'); }
+  $('pickWrap').classList.add('has-cover');
+  requestAnimationFrame(() => requestAnimationFrame(() => $('cover').classList.add('shown')));
+  $('coverLink').title = `Open in ${art.source}`;
+  if (art.url) { $('artLink').href = art.url; $('artLink').textContent = `Open in ${art.source} ↗`; $('artLink').classList.remove('hidden'); }
+}
+
+function clearArt() {
+  artToken++;
+  $('bg').classList.remove('on');
+  document.body.classList.remove('has-art');
+  $('artLink').classList.add('hidden');
+  $('cover').classList.remove('shown');
+  $('pickWrap').classList.remove('has-cover');
+}
+
+// ---------- prize wheel ----------
+const TAU = Math.PI * 2;
+const canvas = $('wheelCanvas');
+let wheelEntries = [];  // slices currently drawn, clockwise from the top
+let wheelAngle = 0;     // current rotation in radians
+let spinning = false;
+
+function fitText(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; ctx.measureText(text.slice(0, m) + '…').width <= max ? lo = m : hi = m - 1; }
+  return text.slice(0, lo).trimEnd() + '…';
+}
+
+function drawWheel() {
+  const size = canvas.clientWidth;
+  if (!size) return;
+  const dpr = window.devicePixelRatio || 1, px = Math.round(size * dpr);
+  if (canvas.width !== px) canvas.width = canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+
+  const c = size / 2, R = c - 7, n = wheelEntries.length, hubR = R * 0.27;
+  ctx.beginPath(); ctx.arc(c, c, c, 0, TAU); ctx.fillStyle = '#2e3192'; ctx.fill();   // rim
+  if (!n) {
+    ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.fillStyle = '#2a2f38'; ctx.fill();
+    return;
+  }
+  const seg = TAU / n;
+  const fs = Math.max(7, Math.min(15, seg * R * 0.6 * 0.8));
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(wheelAngle);
+  ctx.font = `600 ${fs}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) {
+    const a0 = -Math.PI / 2 + i * seg;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a0 + seg); ctx.closePath();
+    ctx.fillStyle = `hsl(${(i * 360 / n + 8) % 360}, 72%, 63%)`;
+    ctx.fill();
+    if (n > 1) { ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.save();
+    ctx.rotate(a0 + seg / 2);
+    ctx.fillStyle = '#15171c';
+    const e = wheelEntries[i];
+    ctx.fillText(fitText(ctx, e.album ? `${e.band} – ${e.album}` : e.band, R - hubR - 20), R - 10, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// The slice under the top pointer for a given rotation.
+function sliceAt(angle, n) { return Math.floor((((-angle) % TAU) + TAU) % TAU / (TAU / n)); }
+
+function spinAndPick() {
+  if (spinning || busy) return;
+  const left = remaining();
+  if (!left.length) return;
+  wheelEntries = left;
+  const pool = left.length > 1 && current ? left.filter(e => e.key !== current.key) : left;
+  const win = pool[Math.floor(Math.random() * pool.length)];
+  const n = left.length, seg = TAU / n, w = left.indexOf(win);
+  // Land somewhere inside the winning slice, not always dead center.
+  const target = -(w + 0.5) * seg + (Math.random() - 0.5) * seg * 0.7;
+  const start = wheelAngle;
+  const end = start + TAU * 5 + ((((target - start) % TAU) + TAU) % TAU);
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dur = reduced ? 0 : 4500;
+
+  spinning = true;
+  $('aotwLink').classList.add('hidden');
+  $('hub').disabled = $('yesBtn').disabled = true;
+  showMessage('…');
+  clearArt();
+  prefetchArt(win);
+  setStatus('');
+  const t0 = performance.now();
+  const frame = t => {
+    const p = dur ? Math.min(1, (t - t0) / dur) : 1;
+    wheelAngle = start + (end - start) * (1 - Math.pow(1 - p, 4));   // ease out
+    drawWheel();
+    if (p < 1) return requestAnimationFrame(frame);
+    wheelAngle = end % TAU;
+    spinning = false;
+    $('hub').disabled = $('yesBtn').disabled = false;
+    showPick(win);
+    showArt(win);
+    render();
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI ----------
+function setStatus(msg, isErr) {
+  $('status').textContent = msg || '';
+  $('status').classList.toggle('err', !!isErr);
+}
+function setBusy(b) {
+  busy = b;
+  ['yesBtn', 'resetBtn', 'refreshBtn', 'saveAdd', 'hub'].forEach(id => $(id).disabled = b);
+  document.querySelectorAll('#entries button').forEach(btn => btn.disabled = b);
+}
+
+function render() {
+  const left = remaining();
+  $('count').textContent = `${left.length} of ${allBands.length} remaining`;
+  $('pickedCount').textContent = picked.length;
+  $('pickedList').innerHTML = '';
+  picked.forEach(name => {
+    const li = document.createElement('li');
+    li.textContent = name;
+    const undo = document.createElement('button');
+    undo.className = 'ghost';
+    undo.textContent = 'Put back';
+    undo.onclick = () => run(() => updatePicks(l => l.filter(x => x !== name), `Put back ${name}`), `Put ${name} back on the list`);
+    li.appendChild(undo);
+    $('pickedList').appendChild(li);
+  });
+  if (!spinning) {
+    wheelEntries = left;
+    drawWheel();
+    $('hub').disabled = busy || left.length === 0;
+  }
+  if (left.length === 0 && allBands.length && !current) showMessage('Every band has been picked! 🎉');
+  renderBrowse();
+}
+
+function showMessage(msg) {
+  current = null;
+  $('pick').textContent = msg;
+  $('pick').classList.add('empty');
+  $('choiceRow').classList.add('hidden');
+  $('spinHint').classList.add('hidden');
+}
+
+function showPick(entry) {
+  current = entry;
+  $('pick').innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.textContent = entry.band;
+  if (entry.album) {
+    const al = document.createElement('div');
+    al.className = 'album';
+    al.textContent = entry.album;
+    wrap.appendChild(al);
+  }
+  $('pick').appendChild(wrap);
+  $('pick').classList.remove('empty');
+  $('choiceRow').classList.remove('hidden');
+  $('spinHint').classList.remove('hidden');
+}
+
+async function run(task, doneMsg) {
+  setBusy(true); setStatus('Saving…');
+  try { await task(); setStatus(doneMsg); return true; }
+  catch (e) { setStatus(e.message, true); return false; }
+  finally { setBusy(false); render(); }
+}
+
+async function acceptPick() {
+  if (!current) return;
+  const name = current.key;
+  const ok = await run(() => updatePicks(l => l.includes(name) ? l : [...l, name], `Picked ${name}`),
+                       '✓ Saved to the shared list');
+  if (ok) {
+    const e = current;
+    showMessage(`✓ ${name} — removed from the list`); render();
+    const q = new URLSearchParams({ artist: e.band, album: e.album || '' });
+    $('aotwLink').href = `../#add?${q}`;
+    $('aotwLink').classList.remove('hidden');
+  }
+}
+
+async function refresh(quiet) {
+  if (spinning) return;
+  if (!quiet) setStatus('Refreshing…');
+  try {
+    const [csv] = await Promise.all([loadBandsText(), loadPicks()]);
+    allBands = parseCSV(csv);
+    setStatus(quiet ? '' : 'Up to date');
+  } catch (e) { setStatus(e.message, true); }
+  render();
+}
+
+// ---------- browse, edit, delete ----------
+let editingKey = null;
+
+function renderBrowse() {
+  if ($('browse').classList.contains('hidden')) return;
+  const q = $('searchInput').value.trim().toLowerCase();
+  const p = new Set(picked);
+  const list = allBands
+    .filter(e => !q || e.key.toLowerCase().includes(q))
+    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+  $('browseCount').textContent = q ? `· ${list.length} of ${allBands.length}` : `· ${allBands.length}`;
+  const ul = $('entries');
+  ul.innerHTML = '';
+  if (!list.length) {
+    const li = document.createElement('li');
+    li.className = 'entry';
+    li.textContent = q ? 'No matches.' : 'The list is empty.';
+    ul.appendChild(li);
+  }
+  list.forEach(e => {
+    const li = document.createElement('li');
+    li.className = 'entry';
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; b.disabled = busy; return b; };
+
+    if (editingKey === e.key) {
+      li.classList.add('editing');
+      const bandIn = document.createElement('input'); bandIn.value = e.band; bandIn.placeholder = 'Artist / Band';
+      const albumIn = document.createElement('input'); albumIn.value = e.album; albumIn.placeholder = 'Album (optional)';
+      const save = async () => {
+        const band = bandIn.value.trim(), album = albumIn.value.trim();
+        if (!band) { setStatus('The artist name can\'t be empty.', true); return bandIn.focus(); }
+        if (band === e.band && album === e.album) { editingKey = null; return renderBrowse(); }
+        let newKey;
+        const ok = await run(async () => { newKey = await editEntry(e.key, band, album); }, '');
+        if (ok) { editingKey = null; setStatus(`✓ Updated to ${newKey}`); render(); }
+      };
+      [bandIn, albumIn].forEach(inp => inp.onkeydown = ev => { if (ev.key === 'Enter') save(); if (ev.key === 'Escape') { editingKey = null; renderBrowse(); } });
+      li.append(bandIn, albumIn,
+        btn('Save', 'primary', save),
+        btn('Cancel', 'ghost', () => { editingKey = null; renderBrowse(); }));
+      ul.appendChild(li);
+      setTimeout(() => bandIn.focus(), 0);
+      return;
+    }
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = e.band;
+    if (e.album) { const em = document.createElement('em'); em.textContent = e.album; name.appendChild(em); }
+    li.appendChild(name);
+    if (p.has(e.key)) { const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = 'picked'; li.appendChild(chip); }
+    li.appendChild(btn('Edit', 'ghost', () => { editingKey = e.key; renderBrowse(); }));
+    const del = btn('Delete', 'ghost danger', () => {
+      if (!del.dataset.armed) {               // first tap asks for a second tap
+        del.dataset.armed = '1';
+        del.textContent = 'Tap again';
+        setTimeout(() => { delete del.dataset.armed; del.textContent = 'Delete'; }, 4000);
+        return;
+      }
+      run(() => deleteEntry(e.key), `✓ Removed ${e.key}`);
+    });
+    li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+
+// ---------- token reminder ----------
+function checkToken() {
+  const b = $('tokenBanner'), exp = getSetting('tokenExpires');
+  if (!token() || !exp) return b.classList.add('hidden');
+  const end = new Date(exp + 'T23:59:59');
+  const days = Math.ceil((end - Date.now()) / 864e5);
+  if (isNaN(days) || days > REMIND_DAYS) return b.classList.add('hidden');
+  b.classList.remove('hidden');
+  b.classList.toggle('expired', days <= 0);
+  $('tokenMsg').textContent = days <= 0
+    ? 'Your GitHub token has expired, so picks and edits can\'t be saved. Make a new token and paste it in Settings.'
+    : `Your GitHub token expires in ${days} day${days === 1 ? '' : 's'} (${end.toLocaleDateString()}). Make a new one and paste it in Settings before then.`;
+}
+
+function openSetup() {
+  $('repoInput').value = repo();
+  $('tokenInput').value = '';
+  $('tokenInput').placeholder = token() ? '(saved — leave blank to keep)' : 'github_pat_…';
+  $('tokenExpInput').value = getSetting('tokenExpires');
+  $('setup').classList.remove('hidden');
+  $('setup').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ---------- wiring ----------
+$('hub').onclick = spinAndPick;
+canvas.onclick = spinAndPick;
+$('yesBtn').onclick = acceptPick;
+$('refreshBtn').onclick = () => refresh(false);
+
+$('addBtn').onclick = () => {
+  const f = $('addForm');
+  f.classList.toggle('hidden');
+  if (!f.classList.contains('hidden')) {
+    if (!token()) setStatus('Connect this device in Settings before adding.', true);
+    $('artistInput').focus();
+  }
+};
+$('cancelAdd').onclick = () => { $('addForm').classList.add('hidden'); $('artistInput').value = $('albumInput').value = ''; };
+$('saveAdd').onclick = async () => {
+  const band = $('artistInput').value.trim(), album = $('albumInput').value.trim();
+  if (!band) { setStatus('Enter an artist or band name.', true); $('artistInput').focus(); return; }
+  let key;
+  const ok = await run(async () => { key = await addBand(band, album); }, '');
+  if (ok) {
+    setStatus(`✓ Added ${key}`);
+    $('artistInput').value = $('albumInput').value = '';
+    $('addForm').classList.add('hidden');
+  }
+};
+['artistInput', 'albumInput'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('saveAdd').click(); }));
+
+$('browseBtn').onclick = () => {
+  const b = $('browse');
+  b.classList.toggle('hidden');
+  if (!b.classList.contains('hidden')) {
+    editingKey = null;
+    renderBrowse();
+    if (!token()) setStatus('View only. Connect this device in Settings to edit or delete.');
+    b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+};
+$('closeBrowse').onclick = () => { $('browse').classList.add('hidden'); editingKey = null; };
+$('searchInput').oninput = () => { editingKey = null; renderBrowse(); };
+
+$('settingsBtn').onclick = () => $('setup').classList.contains('hidden') ? openSetup() : $('setup').classList.add('hidden');
+$('bannerSettings').onclick = openSetup;
+$('resetBtn').onclick = () => {
+  if (!picked.length) return;
+  run(() => updatePicks(() => [], 'Reset all picks'), 'All picks reset on every device')
+    .then(ok => { if (ok) { showMessage('Tap SPIN to start'); clearArt(); } });
+};
+$('saveSetup').onclick = () => {
+  const newToken = $('tokenInput').value.trim();
+  const exp = $('tokenExpInput').value;
+  if (newToken) setToken(newToken);
+  // A new token with the old date left in place means the date is stale; clear it.
+  setSetting('tokenExpires', newToken && exp === getSetting('tokenExpires') ? '' : exp);
+  $('setup').classList.add('hidden');
+  checkToken();
+  refresh(false);
+};
+$('forgetSetup').onclick = () => { setToken(''); setSetting('tokenExpires', ''); checkToken(); openSetup(); setStatus('Token removed from this device'); };
+
+window.addEventListener('resize', () => { if (!spinning) drawWheel(); });
+// Pick up changes made on other devices when you come back to this tab.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token()) { checkToken(); refresh(true); } });
+
+// Private: without a token this device only sees a note pointing to Album of the Week.
+if (!token()) {
+  $('app').classList.add('hidden');
+  $('gate').classList.remove('hidden');
+} else {
+  drawWheel();
+  checkToken();
+  refresh(true);
+}
+</script>
+</body>
+</html>

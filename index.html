@@ -38,10 +38,10 @@
   /* centered title + latest pick; the install button sits top-right */
   header { position: relative; justify-content: center; text-align: center; }
   header > div { max-width: 760px; }
-  header .install-btn { position: absolute; top: 0; right: 0; }
+  .page-foot { display: flex; justify-content: center; margin-top: 28px; }
+  .page-foot:not(:has(:not([hidden]))) { display: none; }
   @media (max-width: 720px) {
     header { flex-direction: column; align-items: center; gap: 10px; }
-    header .install-btn { position: static; order: 2; align-self: center; }
   }
   h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
   h2 { font-size: 16px; margin: 0 0 4px; }
@@ -106,6 +106,7 @@
   body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   /* --- collapsible charts inside the albums card --- */
   .head-pills { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  a.pill-btn { text-decoration: none; color: var(--text); }
   .pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
     background: var(--input); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
   .pill-btn:hover { filter: none; border-color: var(--accent); background: var(--row-hover); }
@@ -460,7 +461,6 @@
       <h1>Album of the Week</h1>
       <p class="now-pick" id="now-pick" hidden></p>
     </div>
-    <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
   </header>
 
 
@@ -475,6 +475,7 @@
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.6-1.1 8-.8 11.1 1.1M7.2 12.3c3-.9 6.6-.6 9.2.9M7.8 15.1c2.4-.7 5.1-.5 7.2.7" stroke="#0b0b0b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
         <span id="playlist-name">Madame du AOTW</span><span class="pl-sub">on Spotify ↗</span>
       </a>
+        <a id="picker-link" class="pill-btn picker-link" href="picker/" hidden>🎡 Band Picker</a>
       </div>
       <button type="button" class="vinyl-btn" id="add-open" aria-label="Add album" title="Add album">
         <img src="vinyl.png" alt="" width="84" height="84">
@@ -521,6 +522,9 @@
     </div>
     <div class="wall" id="wall"><p class="count">Loading…</p></div>
   </section>
+  <footer class="page-foot">
+    <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
+  </footer>
 </main>
 <div class="player" id="player" hidden>
   <iframe id="player-frame" src="about:blank" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
@@ -1167,6 +1171,7 @@ function refreshConnectUI() {
   // Only browsers with a connected GitHub token see the add button (the pencils follow canEdit()).
   // Visitors get a read-only page. To connect a new device, open the page with #connect on the end.
   $("add-open").hidden = !has;
+  $("picker-link").hidden = !has;   // Band Picker is just for you
   $("connect-summary").textContent = has ? "✓ Connected to GitHub — albums save instantly" : "Connect GitHub to add albums with one click";
   $("token-forget").hidden = !has;
   $("token").value = "";
@@ -1567,6 +1572,17 @@ $("wall").addEventListener("click", e => { const w = e.target.closest(".tile-met
 $("add-open").addEventListener("click", openAddDialog);
 // Secret door: frulming.github.io/aotw/#connect opens the token box on a device that isn't connected yet.
 function openConnectFromHash() {
+  // From Band Picker: #add?artist=…&album=… opens the add form already filled in.
+  if (location.hash.startsWith("#add?")) {
+    const q = new URLSearchParams(location.hash.slice(5));
+    history.replaceState(null, "", location.pathname + location.search);
+    if (!store.get()) { location.hash = "#connect"; return; }
+    openAddDialog();
+    $("f-artist").value = q.get("artist") || "";
+    $("f-album").value = q.get("album") || "";
+    setTimeout(() => $(q.get("album") ? "f-member" : "f-album").focus(), 50);
+    return;
+  }
   if (location.hash !== "#connect") return;
   history.replaceState(null, "", location.pathname + location.search);
   openAddDialog();

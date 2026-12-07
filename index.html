@@ -206,8 +206,10 @@
   button.close:hover { color: var(--text); filter: none; }
   form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
   .span2 { grid-column: span 2; }
-  #add-form button[type=submit] { grid-column: 3; justify-self: end; align-self: end; min-width: 110px; }
-  @media (max-width: 720px) { #add-form button[type=submit] { grid-column: auto; justify-self: stretch; } }
+  #add-form .form-actions { grid-column: 3; grid-row: span 2; justify-self: end; align-self: end; display: flex; flex-direction: column; gap: 8px; min-width: 110px; }
+  #add-form .cancel-btn { background: transparent; color: var(--text-2); border: 1px solid var(--border); font-weight: 500; }
+  #add-form .cancel-btn:hover { color: var(--text); border-color: var(--text-2); filter: none; }
+  @media (max-width: 720px) { #add-form .form-actions { grid-column: auto; grid-row: auto; justify-self: stretch; } }
   .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
   .album-cell { display: flex; align-items: center; gap: 16px; }
   .album-cell > a:first-child { color: inherit; text-decoration: none; border: 0; }
@@ -445,7 +447,8 @@
       max-height: calc(100dvh - max(24px, env(safe-area-inset-top))); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
     dialog[open] { animation: sheet-up .22s ease-out; }
     .install-dialog { width: 100vw; max-width: 100vw; }
-    #add-form button[type=submit] { position: sticky; bottom: 0; min-height: 48px; box-shadow: 0 -10px 16px var(--surface); }
+    #add-form .form-actions { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -10px 16px var(--surface); padding-top: 4px; }
+    #add-form .form-actions button { min-height: 46px; }
     .dialog-head { position: sticky; top: -16px; background: var(--surface); z-index: 2; padding: 4px 0 8px; margin-top: -4px; }
     button.close { min-width: 44px; min-height: 44px; }
     /* player: Spotify's compact 80px player, clear of the home bar, close button inside */
@@ -571,7 +574,10 @@
       <div><label for="f-year">Release Year <span class="opt">(auto from Spotify)</span></label><input id="f-year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="e.g. 1972"></div>
       <div><label for="f-added">Date Added</label><input id="f-added" type="date"></div>
       <div><label for="f-genre">Genre <span class="opt">(auto from Spotify)</span></label><input id="f-genre" autocomplete="off" placeholder="e.g. indie rock; emo"></div>
-      <button type="submit">Add</button>
+      <div class="form-actions">
+        <button type="submit">Add</button>
+        <button type="button" class="cancel-btn" id="add-cancel">Cancel</button>
+      </div>
     </form>
     <p class="form-note" id="form-note"></p>
     <details id="connect" class="connect">
@@ -1603,6 +1609,7 @@ function openConnectFromHash() {
 window.addEventListener("hashchange", openConnectFromHash);
 openConnectFromHash();
 $("add-close").addEventListener("click", () => $("add-dialog").close());
+$("add-cancel").addEventListener("click", () => $("add-dialog").close());
 $("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });
 
 async function loadAlbums() {

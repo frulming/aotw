@@ -188,6 +188,11 @@
   .bar-row.dim .bar { opacity: .35; }
   .bar-val { margin-left: 8px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .bar-row.active .name { font-weight: 650; }
+  .bar-row.former .name { color: var(--text-2); opacity: .7; }
+  .bar-row.former .bar { background: color-mix(in srgb, var(--text-2) 45%, transparent); }
+  .bar-row.former:hover .bar, .bar-row.former.active .bar { background: color-mix(in srgb, var(--text-2) 75%, transparent); }
+  .bar-row.former.active .name { opacity: 1; }
+
   .tooltip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); font-size: 13px;
     padding: 6px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 5; }
   .hint { color: var(--text-2); font-size: 13px; margin-top: 10px; }
@@ -609,6 +614,10 @@ const COVER_FAVICON = true;
 // Page colors: bars, buttons and highlights take their color from the current cover.
 // Prefer the standard blue? Change true to false.
 const COVER_COLORS = true;
+// People who've left the band: their picks stay, but they're not offered when adding an album
+// and they're greyed out in the chart.
+const FORMER_MEMBERS = ["Justin", "Nick"];
+const isFormer = name => FORMER_MEMBERS.some(f => f.toLowerCase() === String(name).trim().toLowerCase());
 
 function detectRepo() {
   if (REPO_OVERRIDE) return REPO_OVERRIDE;
@@ -926,7 +935,8 @@ function renderChart(c) {
   const max = Math.max(1, ...c.map(x => x[1]));
   const active = $("member-filter").value;
   $("chart").innerHTML = c.map(([name, n]) => {
-    const cls = active ? (active === name ? " active" : " dim") : "";
+    let cls = active ? (active === name ? " active" : " dim") : "";
+    if (isFormer(name)) cls += " former";
     return `<div class="bar-row${cls}" role="listitem" tabindex="0" data-name="${esc(name)}" data-n="${n}"
               aria-label="${esc(name)}: ${n} albums">
         <div class="name">${esc(name)}</div>
@@ -1079,7 +1089,8 @@ function renderAll(full = true) {
     const sel = $("member-filter"), cur = sel.value;
     sel.innerHTML = `<option value="">All members</option>` + names.map(n => `<option>${esc(n)}</option>`).join("");
     sel.value = cur;
-    $("members").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+    // the add/edit form only suggests current members
+    $("members").innerHTML = names.filter(n => !isFormer(n)).map(n => `<option value="${esc(n)}">`).join("");
   }
   renderChart(c);
   renderMemberStats();

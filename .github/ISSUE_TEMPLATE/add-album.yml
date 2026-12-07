@@ -21,7 +21,7 @@ body:
     id: member
     attributes:
       label: Band Member
-      description: Who suggested it. Existing names — Ben, Justin, Chad, Alex, Anjel, Nick — or type a new name to add someone.
+      description: Who suggested it. Current members — Alex, Anjel, Ben, Chad, Jeremy — or type a new name to add someone.
       placeholder: e.g. Alex
     validations:
       required: true

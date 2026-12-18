@@ -512,31 +512,14 @@
   .ui-tint .tile a.tile-artist { color: var(--tint-ink, var(--text)); }
   .ui-tint .tile .tile-meta { color: var(--tint-meta, var(--text-2)); }
 
-  /* 4 · cover flow */
-  .flow { position: relative; margin: -4px -4px 18px; padding: 6px 0 4px; border-bottom: 1px solid var(--border); }
-  .flow-stage { position: relative; height: 230px; perspective: 900px; overflow: hidden; outline: none; touch-action: pan-y; user-select: none; }
-  .flow-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 10px; }
-  .flow-item { position: absolute; left: 50%; top: 14px; width: 190px; height: 190px; margin-left: -95px; border-radius: 8px; overflow: hidden;
-    background: var(--grid); box-shadow: 0 12px 28px rgba(0,0,0,.35); cursor: pointer; padding: 0; border: 0;
-    transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .5s, filter .5s; display: grid; place-items: center; font-size: 48px; color: var(--text-2); }
-  .flow-item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .flow-item.center { box-shadow: 0 16px 40px rgba(0,0,0,.5); }
-  .flow-nav { position: absolute; top: 50%; transform: translateY(-80%); width: 40px; height: 40px; border-radius: 50%; padding: 0;
-    font-size: 26px; line-height: 1; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); border: 1px solid var(--border); z-index: 5; }
-  .flow-nav.prev { left: 6px; } .flow-nav.next { right: 6px; }
-  .flow-nav[disabled] { opacity: .3; cursor: default; }
-  .flow-cap { text-align: center; margin: 2px 0 8px; font-size: 14px; color: var(--text-2); min-height: 20px; }
-  .flow-cap b { color: var(--text); font-weight: 650; }
-  .flow-cap button.who { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; border-radius: 0;
-    text-decoration: underline dashed; text-underline-offset: 3px; text-decoration-thickness: 1px; min-height: 0; }
 
   /* 6 · skeletons */
   @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-  .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded), .ui-skeleton .flow-item:not(.loaded), .ui-skeleton .sleeve-cover:not(.loaded) {
+  .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded), .ui-skeleton .sleeve-cover:not(.loaded) {
     background: linear-gradient(100deg, var(--grid) 30%, color-mix(in srgb, var(--grid) 55%, var(--surface)) 50%, var(--grid) 70%);
     background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
-  .ui-skeleton .tile-art img.cover, .ui-skeleton .flow-item img, .ui-skeleton .sleeve-cover img { opacity: 0; transition: opacity .35s ease; }
-  .ui-skeleton .loaded img.cover, .ui-skeleton .flow-item.loaded img, .ui-skeleton .sleeve-cover.loaded img { opacity: 1; }
+  .ui-skeleton .tile-art img.cover, .ui-skeleton .sleeve-cover img { opacity: 0; transition: opacity .35s ease; }
+  .ui-skeleton .loaded img.cover, .ui-skeleton .sleeve-cover.loaded img { opacity: 1; }
   .skel-tile .skel { border-radius: 8px; }
   .skel-tile .skel.art { aspect-ratio: 1; }
   .skel-tile .skel.line { height: 12px; margin-top: 10px; width: 80%; }
@@ -548,14 +531,11 @@
     .hero-art .disc { left: 86px; width: 160px; }
     .hero-art .sleeve-cover { width: 170px; height: 170px; }
     .hero-actions { justify-content: center; }
-    .flow-stage { height: 180px; }
-    .flow-item { width: 140px; height: 140px; margin-left: -70px; top: 12px; }
-    .flow-nav { display: none; }
     .ui-tint .tile figcaption { padding: 2px 9px 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .disc, .hero-art .disc { animation: none !important; }
-    .flow-item, .tile-sleeve .disc { transition: none !important; }
+    .tile-sleeve .disc { transition: none !important; }
     .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded) { animation: none; }
   }
 </style>
@@ -573,12 +553,6 @@
 
 
   <section class="card" aria-labelledby="list-title">
-    <div class="flow" id="flow" hidden aria-roledescription="carousel" aria-label="Recent picks">
-      <div class="flow-stage" id="flow-stage" tabindex="0"></div>
-      <button type="button" class="flow-nav prev" id="flow-prev" aria-label="Earlier pick">‹</button>
-      <button type="button" class="flow-nav next" id="flow-next" aria-label="Later pick">›</button>
-      <p class="flow-cap" id="flow-cap" aria-live="polite"></p>
-    </div>
     <div class="list-head">
       <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
       <div class="head-pills">
@@ -707,13 +681,12 @@ const REPO_OVERRIDE = "";
 // Spotify player: clicking an album cover plays it in a player docked at the bottom.
 // Don't like it? Change true to false and the player (and the ▶ on covers) goes away.
 // ---- Look-and-feel switches. Change any true to false to turn that feature off. ----
-// Add ?classic to the page address to preview the page with all six turned off.
+// Add ?classic to the page address to preview the page with all of these turned off.
 const CLASSIC = new URLSearchParams(location.search).has("classic");
 const UI = {
   hero:       true,   // big "This week" spot for the newest pick, with a spinning record
   sleeve:     true,   // record slides out of a cover when you hover it (or while it's playing)
   tint:       true,   // each album's caption takes a dark/light tint of its own cover
-  coverflow:  true,   // swipeable 3D strip of the last 10 picks above the wall
   shuffle:    true,   // covers glide to their new spots when you filter or sort
   skeleton:   true,   // shimmering placeholders while covers load
 };
@@ -1312,79 +1285,6 @@ $("hero").addEventListener("click", e => {
   const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member);
 });
 
-// ---------- cover flow ----------
-let flowIdx = -1, flowList = [], flowSwiped = false;
-function renderFlow() {
-  const f = $("flow");
-  if (!UI.coverflow || albums.length < 3) { f.hidden = true; return; }
-  const was = flowList.length ? flowList[flowIdx]?.["#"] : null;
-  flowList = [...albums].sort((a, b) => a["#"] - b["#"]).slice(-10);
-  const keep = flowList.findIndex(a => a["#"] === was);
-  flowIdx = keep >= 0 && keep !== flowList.length - 2 ? keep : flowList.length - 1;
-  $("flow-stage").innerHTML = flowList.map((a, i) => `<button type="button" class="flow-item" data-i="${i}" tabindex="-1"
-      aria-label="${esc(a["Album Name"])} by ${esc(a.Artist)}">${hasCover(a) ? `<img src="${esc(a.Cover.trim())}" alt="" draggable="false">` : "♪"}</button>`).join("");
-  markLoaded($("flow-stage"), ".flow-item");
-  f.hidden = false;
-  layoutFlow();
-}
-function layoutFlow() {
-  const narrow = matchMedia("(max-width: 720px)").matches, step = narrow ? 70 : 128;
-  // When the covers are only on one side (e.g. at the newest pick), slide the whole fan over so it looks balanced.
-  const left = Math.min(4, flowIdx), right = Math.min(4, flowList.length - 1 - flowIdx);
-  const shift = (left - right) * step * (narrow ? .2 : .26);
-  $("flow-stage").querySelectorAll(".flow-item").forEach((el, i) => {
-    const d = i - flowIdx, ad = Math.abs(d), sg = Math.sign(d);
-    const x = (ad ? sg * (step + (ad - 1) * step * .48) : 0) + shift;
-    el.style.transform = ad
-      ? `translateX(${x}px) translateZ(${-60 - ad * 30}px) rotateY(${-sg * 50}deg)`
-      : `translateX(${shift}px) translateZ(40px) scale(1.06)`;
-    el.style.zIndex = 50 - ad;
-    el.style.opacity = ad > 4 ? 0 : 1 - ad * .12;
-    el.style.filter = ad ? `brightness(${1 - Math.min(ad, 4) * .13})` : "";
-    el.style.pointerEvents = ad > 4 ? "none" : "";
-    el.classList.toggle("center", !ad);
-    el.setAttribute("aria-current", ad ? "false" : "true");
-  });
-  const a = flowList[flowIdx];
-  if (a) {
-    const latest = flowIdx === flowList.length - 1;
-    $("flow-cap").innerHTML = `<b>${esc(a["Album Name"])}</b> · ${esc(a.Artist)} · picked by ` +
-      `<button type="button" class="who" data-member="${esc(a["Band Member"])}">${esc(a["Band Member"])}</button>${latest ? " · this week" : ""}`;
-  }
-  $("flow-prev").disabled = flowIdx <= 0;
-  $("flow-next").disabled = flowIdx >= flowList.length - 1;
-}
-function flowGo(i) { flowIdx = Math.max(0, Math.min(flowList.length - 1, i)); layoutFlow(); }
-$("flow-prev").addEventListener("click", () => flowGo(flowIdx - 1));
-$("flow-next").addEventListener("click", () => flowGo(flowIdx + 1));
-$("flow-stage").addEventListener("keydown", e => {
-  if (e.key === "ArrowLeft") { flowGo(flowIdx - 1); e.preventDefault(); }
-  if (e.key === "ArrowRight") { flowGo(flowIdx + 1); e.preventDefault(); }
-  if (e.key === "Enter") $("flow-stage").querySelector(".flow-item.center")?.click();
-});
-$("flow-stage").addEventListener("click", e => {
-  const el = e.target.closest(".flow-item"); if (!el || flowSwiped) return;
-  const i = +el.dataset.i;
-  if (i !== flowIdx) { flowGo(i); return; }
-  const a = flowList[i], id = embedId(a);
-  if (id) playAlbum(id, a["Album Name"]); else window.open(spotifyUrl(a), "_blank", "noopener");
-});
-{
-  let x0 = null, i0 = 0;
-  const st = $("flow-stage");
-  st.addEventListener("pointerdown", e => { x0 = e.clientX; i0 = flowIdx; flowSwiped = false; });
-  st.addEventListener("pointermove", e => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0, per = matchMedia("(max-width: 720px)").matches ? 55 : 90;
-    const want = Math.max(0, Math.min(flowList.length - 1, i0 - Math.round(dx / per)));
-    if (Math.abs(dx) > 8) flowSwiped = true;
-    if (want !== flowIdx) { flowIdx = want; layoutFlow(); }
-  });
-  const end = () => { x0 = null; setTimeout(() => (flowSwiped = false), 0); };
-  st.addEventListener("pointerup", end); st.addEventListener("pointercancel", end); st.addEventListener("pointerleave", end);
-}
-$("flow-cap").addEventListener("click", e => { const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member); });
-addEventListener("resize", () => { if (!$("flow").hidden) layoutFlow(); });
 
 function renderTable() {
   const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
@@ -1418,7 +1318,6 @@ function renderAll(full = true) {
   renderChart(c);
   renderMemberStats();
   renderTable();
-  renderFlow();
 }
 
 $("search").addEventListener("input", renderTable);

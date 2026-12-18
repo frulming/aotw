@@ -44,6 +44,10 @@
     header { flex-direction: column; align-items: center; gap: 10px; }
   }
   h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+  /* the page title is only read out by screen readers; the browser tab still says AOTW */
+  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .ui-hero header { margin-bottom: 0; }
+  .ui-hero .hero { margin-top: 4px; }
   h2 { font-size: 16px; margin: 0 0 4px; }
   .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
 
@@ -538,13 +542,65 @@
     .tile-sleeve .disc { transition: none !important; }
     .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded) { animation: none; }
   }
+
+  /* 7 · liner notes: the cover flips over */
+  .ui-liner .tile-flip { position: relative; z-index: 1; aspect-ratio: 1; perspective: 900px; }
+  .ui-liner .flip-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,.7,.2,1); }
+  .ui-liner .tile.flipped .flip-inner { transform: rotateY(180deg); }
+  .ui-liner .flip-front, .ui-liner .tile-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .ui-liner .flip-front .tile-art { height: 100%; }
+  .ui-liner .tile.flipped .tile-sleeve .disc { transform: none !important; animation: none !important; }
+  .ui-liner .tile.flipped .tile-tools { display: none; }      /* the ✕ takes the pencil's corner while flipped */
+  .ui-liner .tile-back { container-type: inline-size; }
+  .tile-info { position: absolute; left: 7px; bottom: 7px; z-index: 2; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.55); color: #fff; font: italic 700 14px/26px Georgia, serif;
+    opacity: 0; transition: opacity .15s, transform .15s; cursor: pointer; }
+  .tile:hover .tile-info, .tile-info:focus-visible { opacity: 1; }
+  .tile-info:hover { transform: scale(1.1); background: rgba(0,0,0,.75); filter: none; }
+  @media (hover: none) { .tile-info { opacity: .9; } }
+  .tile-back { transform: rotateY(180deg); border-radius: 10px 10px 4px 4px; overflow: hidden; padding: 11px 12px 10px; cursor: pointer;
+    background: var(--tint, color-mix(in srgb, var(--text) 6%, var(--surface))); color: var(--text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); display: flex; flex-direction: column; text-align: left; }
+  :root:not(.ui-tint) .tile-back { border-radius: 8px; }
+  .back-close { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0;
+    background: transparent; color: var(--tint-meta, var(--text-2)); font-size: 13px; line-height: 26px; cursor: pointer; }
+  .back-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); filter: none; }
+  .back-title { font-weight: 700; font-size: 13.5px; line-height: 1.25; padding-right: 22px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .back-artist { font-size: 12.5px; color: var(--tint-ink, var(--text)); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .back-facts { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text); }
+  .back-facts > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .back-facts span { color: var(--tint-meta, var(--text-2)); }
+  .back-facts button.who { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 0; min-height: 0;
+    text-decoration: underline dashed; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .back-links { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; }
+  .back-links a { color: var(--tint-ink, var(--accent)); text-decoration: none; font-weight: 600; }
+  .back-links a:hover { text-decoration: underline; }
+  .back-play { padding: 4px 11px; min-height: 0; border-radius: 999px; font-size: 12px; font-weight: 650; border: 0;
+    background: var(--btn, var(--accent)); color: #fff; cursor: pointer; }
+  @media (max-width: 720px) {
+    .tile-info { width: 34px; height: 34px; line-height: 32px; left: 6px; bottom: 6px; }
+    .tile-back { padding: 9px 9px 8px; }
+    .back-title { font-size: 13px; }
+    .back-facts { font-size: 11.5px; margin-top: 6px; }
+    .back-links { font-size: 11.5px; gap: 5px 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ui-liner .flip-inner { transition: none; } }
+  /* small covers (e.g. iPhone SE): keep only what fits, since the caption below already has the artist */
+  @container (max-width: 150px) {
+    .back-artist, .back-facts .opt, .back-links .artist-link { display: none; }
+    .back-title { font-size: 12px; }
+    .back-facts { font-size: 11px; margin-top: 4px; }
+    .back-links { font-size: 11px; gap: 4px 8px; padding-top: 4px; }
+    .back-play { padding: 3px 9px; font-size: 11px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <header>
     <div>
-      <h1>Album of the Week</h1>
+      <h1 class="sr-only">Album of the Week</h1>
       <p class="now-pick" id="now-pick" hidden></p>
     </div>
   </header>
@@ -689,6 +745,7 @@ const UI = {
   tint:       true,   // each album's caption takes a dark/light tint of its own cover
   shuffle:    true,   // covers glide to their new spots when you filter or sort
   skeleton:   true,   // shimmering placeholders while covers load
+  liner:      true,   // ⓘ on each cover flips it over to its liner notes
 };
 if (CLASSIC) Object.keys(UI).forEach(k => UI[k] = false);
 Object.entries(UI).forEach(([k, on]) => document.documentElement.classList.toggle("ui-" + k, on));
@@ -1145,7 +1202,8 @@ function renderWall(list) {
     const art = id
       ? `<button type="button" class="play tile-art${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${coverHTML(a, 300)}<span class="play-icon" aria-hidden="true">▶</span></button>`
       : `<a class="tile-art" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(a["Album Name"])}">${coverHTML(a, 300)}</a>`;
-    const artWrap = UI.sleeve ? `<div class="tile-sleeve"><span class="disc" aria-hidden="true"></span>${art}</div>` : art;
+    const face = UI.liner ? linerFlip(a, art, id, href) : art;
+    const artWrap = UI.sleeve ? `<div class="tile-sleeve"><span class="disc" aria-hidden="true"></span>${face}</div>` : face;
     const cover = hasCover(a) ? a.Cover.trim() : "";
     const tint = UI.tint && cover ? tintStyle(TINTS[cover]) : "";
     const tools = canEdit() ? `<div class="tile-tools">
@@ -1251,6 +1309,60 @@ function flipPlay(before) {
     }
   });
 }
+
+// ---------- liner notes (cover flips over) ----------
+function linerFlip(a, art, id, href) {
+  const where = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Bandcamp" : "Spotify";
+  const yrLen = [a.Year, a.Runtime ? `${a.Runtime} min` : ""].filter(Boolean).join(" · ");
+  const genre = (a.Genre || "").split(";").map(g => g.trim()).filter(Boolean).join(", ");
+  const added = fmtDate(a.Added);
+  const name = esc(a["Album Name"]);
+  return `<div class="tile-flip"><div class="flip-inner">
+      <div class="flip-front">${art}<button type="button" class="tile-info" aria-label="Liner notes for ${name}" aria-expanded="false" title="Liner notes">i</button></div>
+      <div class="tile-back" inert>
+        <button type="button" class="back-close" aria-label="Flip ${name} back over" title="Flip back">✕</button>
+        <div class="back-title">${name}</div>
+        <div class="back-artist">${esc(a.Artist)}</div>
+        <div class="back-facts">
+          ${yrLen ? `<div>${esc(yrLen)}</div>` : ""}
+          ${genre ? `<div class="opt"><span>Genre</span> ${esc(genre)}</div>` : ""}
+          <div><span>Picked by</span> <button type="button" class="who" data-member="${esc(a["Band Member"])}">${esc(a["Band Member"])}</button></div>
+          ${added ? `<div class="opt"><span>Added</span> ${esc(added)}</div>` : ""}
+        </div>
+        <div class="back-links">
+          ${id ? `<button type="button" class="back-play" data-id="${esc(id)}" data-title="${name}">▶ Play</button>` : ""}
+          <a href="${href}" target="_blank" rel="noopener">${where} ↗</a>
+          <a class="artist-link" href="${esc(artistUrl(a))}" target="_blank" rel="noopener">Artist ↗</a>
+        </div>
+      </div></div></div>`;
+}
+function setFlipped(tile, on) {
+  if (!tile) return;
+  tile.classList.toggle("flipped", on);
+  const back = tile.querySelector(".tile-back"), front = tile.querySelector(".flip-front");
+  if (back) back.inert = !on;
+  if (front) front.inert = on;
+  tile.querySelector(".tile-info")?.setAttribute("aria-expanded", String(on));
+  if (on) back?.querySelector(".back-close")?.focus({ preventScroll: true });
+  else tile.querySelector(".tile-info")?.focus({ preventScroll: true });
+}
+function unflipAll(except) {
+  document.querySelectorAll("#wall .tile.flipped").forEach(t => { if (t !== except) setFlipped(t, false); });
+}
+$("wall").addEventListener("click", e => {
+  const info = e.target.closest(".tile-info");
+  if (info) { const t = info.closest(".tile"); unflipAll(t); setFlipped(t, true); return; }
+  const back = e.target.closest(".tile-back");
+  if (!back) return;
+  const t = back.closest(".tile");
+  const play = e.target.closest(".back-play");
+  if (play) { if (play.dataset.id === nowPlaying) closePlayer(); else playAlbum(play.dataset.id, play.dataset.title); return; }
+  const who = e.target.closest("button.who");
+  if (who) { showMember(who.dataset.member); return; }
+  if (e.target.closest("a")) return;              // links open as normal
+  setFlipped(t, false);                           // tap anywhere else on the back (or ✕) flips it back
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector("#wall .tile.flipped")) unflipAll(); });
 
 // ---------- hero ----------
 function renderHero(a) {

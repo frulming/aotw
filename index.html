@@ -1215,7 +1215,7 @@ function renderWall(list) {
     return `<figure class="tile${id && id === nowPlaying ? " playing" : ""}" data-n="${a["#"]}"${cover ? ` data-cover="${esc(cover)}"` : ""}${tint ? ` style="${tint}"` : ""}>${artWrap}${tools}<figcaption>
         <a class="tile-title" href="${href}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
         <a class="tile-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener" title="${BANDCAMP_RE.test(a.Spotify || "") ? "Artist on Bandcamp" : "Artist on Spotify"}">${esc(a.Artist)}</a>
-        <span class="tile-meta"><button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks and stats">${esc(a["Band Member"])}</button>${meta ? " · " + meta : ""}</span>
+        ${UI.liner ? "" /* member, year and length are on the back of the cover */ : `<span class="tile-meta"><button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks and stats">${esc(a["Band Member"])}</button>${meta ? " · " + meta : ""}</span>`}
       </figcaption></figure>`;
   }).join("") : `<p class="count">No albums match.</p>`;
   markLoaded($("wall"), ".tile-art");

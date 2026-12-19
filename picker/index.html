@@ -106,6 +106,19 @@
   .entry .name { flex:1; min-width:0; color:var(--text); }
   .entry .name em { display:block; color:var(--muted); font-size:.85rem; }
   .entry button { margin:0; padding:5px 10px; font-size:.78rem; flex:none; }
+  .star-btn { background:transparent; color:#f5b544; border:1px solid var(--line); min-width:140px; }
+  .star-btn[aria-pressed="true"] { background:rgba(245,181,68,.14); border-color:rgba(245,181,68,.55); }
+  .star-toggle { flex:none; background:none; border:0; padding:2px 4px !important; margin:0; font-size:1.15rem !important; line-height:1;
+    color:#5d6672; cursor:pointer; min-width:30px; }
+  .star-toggle.on { color:#f5b544; }
+  .star-toggle:hover { color:#f5b544; }
+  .starred { margin-top:22px; text-align:left; border:1px solid rgba(245,181,68,.35); border-radius:12px; padding:10px 12px 4px;
+    background:rgba(245,181,68,.05); }
+  .starred-head { font-weight:600; color:#f5b544; font-size:.95rem; margin-bottom:2px; }
+  .starred-head .sub { color:var(--muted); font-weight:400; }
+  .starred .entry:last-child { border-bottom:0; }
+  .entry button.make-aotw { background:none; border:0; color:var(--accent); font-weight:600; padding:5px 2px; font-size:.82rem; }
+  .entry button.make-aotw:hover { text-decoration:underline; }
   .chip { flex:none; font-size:.7rem; padding:2px 8px; border-radius:99px; background:#1f3a2a; color:var(--ok); }
   .entry.editing { flex-wrap:wrap; }
   .entry.editing input { flex:1 1 140px; padding:8px; }
@@ -144,12 +157,18 @@
 
   <div class="row hidden" id="choiceRow">
     <button class="yes" id="yesBtn">Yes</button>
+    <button class="star-btn" id="starBtn" aria-pressed="false">☆ Star for my pick</button>
   </div>
   <div class="hint hidden" id="spinHint">Not feeling it? Tap SPIN again.</div>
   <a class="art-link hidden" id="artLink" target="_blank" rel="noopener">Open in Apple Music ↗</a>
   <div><a class="aotw-link hidden" id="aotwLink" href="../">Make it the Album of the Week →</a></div>
 
   <div class="status" id="status"></div>
+
+  <section class="starred hidden" id="starred" aria-labelledby="starredTitle">
+    <div class="starred-head" id="starredTitle">★ Starred for my pick <span class="sub" id="starredCount"></span></div>
+    <ul class="entries" id="starredList"></ul>
+  </section>
 
   <details>
     <summary>Already picked (<span id="pickedCount">0</span>)</summary>
@@ -163,7 +182,7 @@
     <button class="ghost" id="resetBtn">Reset all picks</button>
     <button class="ghost" id="settingsBtn">Settings</button>
   </div>
-  <div class="hint" style="font-size:.7rem;opacity:.6">Version 2026-12-02 · part of Album of the Week</div>
+  <div class="hint" style="font-size:.7rem;opacity:.6">Version 2026-12-19 · part of Album of the Week</div>
 
   <div class="panel hidden" id="addForm">
     <strong>Add an artist</strong>
@@ -321,7 +340,8 @@ async function loadBandsText() {
 }
 
 function csvCell(s) { return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
-function toCSV(list) { return 'Artist,Album\n' + list.map(e => csvCell(e.band) + ',' + csvCell(e.album || '')).join('\n') + '\n'; }
+// Column C "Starred" = yes for artists Karl is saving for his own album pick.
+function toCSV(list) { return 'Artist,Album,Starred\n' + list.map(e => csvCell(e.band) + ',' + csvCell(e.album || '') + ',' + (e.starred ? 'yes' : '')).join('\n') + '\n'; }
 
 // Re-read the latest bands.csv, apply a change to its entries, save; retry on conflicts.
 async function updateBands(change, message) {
@@ -345,7 +365,7 @@ async function updateBands(change, message) {
 
 // ---------- entries ----------
 function keyOf(band, album) { return album ? `${band} — ${album}` : band; }
-function mk(band, album) { return { band, album: album || '', key: keyOf(band, album) }; }
+function mk(band, album, starred) { return { band, album: album || '', key: keyOf(band, album), starred: !!starred }; }
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 // Splits one CSV line into cells, handling "quoted, values".
@@ -369,10 +389,10 @@ function splitCSVLine(line) {
 function parseCSV(text) {
   const seen = new Set(), entries = [];
   text.replace(/^﻿/, '').split(/\r?\n/).forEach((line, i) => {
-    const [band = '', album = ''] = splitCSVLine(line);
+    const [band = '', album = '', star = ''] = splitCSVLine(line);
     if (!band) return;
     if (i === 0 && /^(bands?|artists?|names?|bands?\s*\/\s*artists?)$/i.test(band)) return;
-    const e = mk(band, album);
+    const e = mk(band, album, /^(yes|y|true|1|★|x)$/i.test(star));
     if (seen.has(e.key)) return;
     seen.add(e.key);
     entries.push(e);
@@ -395,7 +415,7 @@ async function editEntry(oldKey, band, album) {
     const i = list.findIndex(e => e.key === oldKey);
     if (i < 0) throw new Error(`"${oldKey}" isn't on the list anymore.`);
     if (list.some((e, j) => j !== i && same(e.key, newKey))) throw new Error(`"${newKey}" is already on the list.`);
-    const next = [...list]; next[i] = mk(band, album); return next;
+    const next = [...list]; next[i] = mk(band, album, list[i].starred); return next;
   }, `Edit ${oldKey} → ${newKey}`);
   // Keep a picked entry picked under its new name.
   if (newKey !== oldKey) {
@@ -415,6 +435,22 @@ async function deleteEntry(key) {
   await loadPicks();
   if (picked.includes(key)) await updatePicks(l => l.filter(x => x !== key), `Remove pick ${key}`);
   if (current && current.key === key) showMessage('Tap SPIN to start');
+}
+
+async function setStar(key, on) {
+  await updateBands(list => {
+    if (!list.some(e => e.key === key)) throw new Error(`"${key}" isn't on the list anymore.`);
+    return list.map(e => e.key === key ? { ...e, starred: on } : e);
+  }, `${on ? 'Star' : 'Unstar'} ${key}`);
+  if (current && current.key === key) current = allBands.find(e => e.key === key) || current;
+}
+// Make a starred artist this week's album: take it off the wheel, unstar it, and open the album form filled in.
+async function makeAotw(entry) {
+  const ok = await run(async () => {
+    await updatePicks(l => l.includes(entry.key) ? l : [...l, entry.key], `Picked ${entry.key}`);
+    if (entry.starred) await setStar(entry.key, false);
+  }, '✓ Taken off the wheel. Opening the album form…');
+  if (ok) location.href = `../#add?${new URLSearchParams({ artist: entry.band, album: entry.album || '' })}`;
 }
 
 function remaining() { const p = new Set(picked); return allBands.filter(e => !p.has(e.key)); }
@@ -619,7 +655,7 @@ function spinAndPick() {
 
   spinning = true;
   $('aotwLink').classList.add('hidden');
-  $('hub').disabled = $('yesBtn').disabled = true;
+  $('hub').disabled = $('yesBtn').disabled = $('starBtn').disabled = true;
   showMessage('…');
   clearArt();
   prefetchArt(win);
@@ -632,7 +668,7 @@ function spinAndPick() {
     if (p < 1) return requestAnimationFrame(frame);
     wheelAngle = end % TAU;
     spinning = false;
-    $('hub').disabled = $('yesBtn').disabled = false;
+    $('hub').disabled = $('yesBtn').disabled = $('starBtn').disabled = false;
     showPick(win);
     showArt(win);
     render();
@@ -647,8 +683,8 @@ function setStatus(msg, isErr) {
 }
 function setBusy(b) {
   busy = b;
-  ['yesBtn', 'resetBtn', 'refreshBtn', 'saveAdd', 'hub'].forEach(id => $(id).disabled = b);
-  document.querySelectorAll('#entries button').forEach(btn => btn.disabled = b);
+  ['yesBtn', 'starBtn', 'resetBtn', 'refreshBtn', 'saveAdd', 'hub'].forEach(id => $(id).disabled = b);
+  document.querySelectorAll('#entries button, #starredList button').forEach(btn => btn.disabled = b);
 }
 
 function render() {
@@ -672,7 +708,45 @@ function render() {
     $('hub').disabled = busy || left.length === 0;
   }
   if (left.length === 0 && allBands.length && !current) showMessage('Every band has been picked! 🎉');
+  renderStarred();
+  syncStarBtn();
   renderBrowse();
+}
+
+function starToggle(e) {
+  const b = document.createElement('button');
+  b.className = 'star-toggle' + (e.starred ? ' on' : '');
+  b.textContent = e.starred ? '★' : '☆';
+  b.title = e.starred ? 'Unstar' : 'Star for my pick';
+  b.setAttribute('aria-label', `${e.starred ? 'Unstar' : 'Star'} ${e.key}`);
+  b.setAttribute('aria-pressed', String(e.starred));
+  b.disabled = busy;
+  b.onclick = () => run(() => setStar(e.key, !e.starred), e.starred ? `Unstarred ${e.key}` : `★ Starred ${e.key}`);
+  return b;
+}
+function renderStarred() {
+  const p = new Set(picked);
+  const list = allBands.filter(e => e.starred && !p.has(e.key))
+    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+  $('starred').classList.toggle('hidden', !list.length || !token());
+  $('starredCount').textContent = `(${list.length})`;
+  const ul = $('starredList'); ul.innerHTML = '';
+  list.forEach(e => {
+    const li = document.createElement('li'); li.className = 'entry';
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = e.band;
+    if (e.album) { const em = document.createElement('em'); em.textContent = e.album; name.appendChild(em); }
+    const go = document.createElement('button'); go.className = 'make-aotw'; go.textContent = 'Make it AOTW →';
+    go.disabled = busy; go.onclick = () => makeAotw(e);
+    li.append(starToggle(e), name, go);
+    ul.appendChild(li);
+  });
+}
+function syncStarBtn() {
+  const b = $('starBtn');
+  const e = current && allBands.find(x => x.key === current.key);
+  const on = !!(e && e.starred);
+  b.textContent = on ? '★ Starred' : '☆ Star for my pick';
+  b.setAttribute('aria-pressed', String(on));
 }
 
 function showMessage(msg) {
@@ -698,6 +772,7 @@ function showPick(entry) {
   $('pick').classList.remove('empty');
   $('choiceRow').classList.remove('hidden');
   $('spinHint').classList.remove('hidden');
+  syncStarBtn();
 }
 
 async function run(task, doneMsg) {
@@ -781,7 +856,7 @@ function renderBrowse() {
     name.className = 'name';
     name.textContent = e.band;
     if (e.album) { const em = document.createElement('em'); em.textContent = e.album; name.appendChild(em); }
-    li.appendChild(name);
+    li.append(starToggle(e), name);
     if (p.has(e.key)) { const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = 'picked'; li.appendChild(chip); }
     li.appendChild(btn('Edit', 'ghost', () => { editingKey = e.key; renderBrowse(); }));
     const del = btn('Delete', 'ghost danger', () => {
@@ -825,6 +900,11 @@ function openSetup() {
 $('hub').onclick = spinAndPick;
 canvas.onclick = spinAndPick;
 $('yesBtn').onclick = acceptPick;
+$('starBtn').onclick = () => {
+  if (!current) return;
+  const e = allBands.find(x => x.key === current.key); if (!e) return;
+  run(() => setStar(e.key, !e.starred), e.starred ? `Unstarred ${e.key}` : `★ Starred ${e.key} for your pick`);
+};
 $('refreshBtn').onclick = () => refresh(false);
 
 $('addBtn').onclick = () => {

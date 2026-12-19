@@ -494,7 +494,9 @@
   .hero-bio { margin: 10px 0 0; max-width: 560px; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .88;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .hero-bio[hidden] { display: none; }
-  .hero-bio-src { color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
+  .hero-bio-src { color: var(--accent); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .hero-bio-src:hover { text-decoration-thickness: 2px; }
   .hero-play { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 999px; font-weight: 650; font-size: 15px;
     background: var(--btn, var(--accent)); color: #fff; border: 0; cursor: pointer; text-decoration: none; }
   .hero-play:hover { filter: brightness(1.1); }
@@ -1397,7 +1399,6 @@ function renderHero(a) {
       <div class="hero-actions">
         ${id ? `<button type="button" class="hero-play" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}">▶ Play</button>` : ""}
         <a class="hero-play${id ? " secondary" : ""}" href="${esc(href)}" target="_blank" rel="noopener">Open in ${where} ↗</a>
-        <a class="hero-play secondary" id="hero-wiki" href="#" target="_blank" rel="noopener" hidden>Wikipedia ↗</a>
       </div>
     </div>`;
   markLoaded(h, ".sleeve-cover");
@@ -1450,17 +1451,12 @@ async function showWiki(artist) {
     } catch { return; }                      // offline or Wikipedia unreachable: just leave it out
   }
   if (ask !== wikiAsk || !hit || !hit.url) return;
-  const bio = $("hero-bio"), btn = $("hero-wiki");
-  if (!bio || !btn) return;
+  const bio = $("hero-bio");
+  if (!bio) return;
   const ja = hit.lang === "ja";
-  if (hit.text) {
-    bio.innerHTML = `${esc(hit.text)} <span class="hero-bio-src">From ${ja ? "Japanese " : ""}Wikipedia</span>`;
-    if (ja) bio.lang = "ja";
-    bio.hidden = false;
-  }
-  btn.href = hit.url;
-  btn.textContent = ja ? "Wikipedia (Japanese) ↗" : "Wikipedia ↗";
-  btn.hidden = false;
+  bio.innerHTML = `${hit.text ? `<span${ja ? ' lang="ja"' : ""}>${esc(hit.text)}</span> ` : ""}` +
+    `<a class="hero-bio-src" href="${esc(hit.url)}" target="_blank" rel="noopener">From ${ja ? "Japanese " : ""}Wikipedia ↗</a>`;
+  bio.hidden = false;
 }
 $("hero").addEventListener("click", e => {
   const p = e.target.closest(".hero-play[data-id]");

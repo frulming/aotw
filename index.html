@@ -38,7 +38,11 @@
   /* centered title + latest pick; the install button sits top-right */
   header { position: relative; justify-content: center; text-align: center; }
   header > div { max-width: 760px; }
-  .page-foot { display: flex; justify-content: center; margin-top: 28px; }
+  .page-foot { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+  .connect-link { background: transparent; border: 1px solid var(--border); color: var(--text-2); font-weight: 500; font-size: 14px;
+    padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+  .connect-link:hover { color: var(--text); border-color: var(--text-2); filter: none; }
+  @media (max-width: 720px) { .connect-link { min-height: 44px; } }
   .page-foot:not(:has(:not([hidden]))) { display: none; }
   @media (max-width: 720px) {
     header { flex-direction: column; align-items: center; gap: 10px; }
@@ -666,6 +670,7 @@
     <div class="wall" id="wall"><p class="count">Loading…</p></div>
   </section>
   <footer class="page-foot">
+    <button type="button" class="connect-link" id="connect-link" hidden title="Connect your GitHub token on this device">🔑 Connect</button>
     <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
   </footer>
 </main>
@@ -1518,6 +1523,7 @@ function refreshConnectUI() {
   // Visitors get a read-only page. To connect a new device, open the page with #connect on the end.
   $("add-open").hidden = !has;
   $("picker-link").hidden = !has;   // Band Picker is just for you
+  $("connect-link").hidden = has;   // lets you connect from the home-screen app, which has no address bar
   $("connect-summary").textContent = has ? "✓ Connected to GitHub — albums save instantly" : "Connect GitHub to add albums with one click";
   $("token-forget").hidden = !has;
   $("token").value = "";
@@ -1899,10 +1905,14 @@ function openConnectFromHash() {
   }
   if (location.hash !== "#connect") return;
   history.replaceState(null, "", location.pathname + location.search);
+  openConnect();
+}
+function openConnect() {
   openAddDialog();
   $("connect").open = true;
-  setTimeout(() => $("token").focus(), 50);
+  setTimeout(() => { $("token").focus(); $("connect").scrollIntoView({ block: "nearest" }); }, 50);
 }
+$("connect-link").addEventListener("click", openConnect);
 window.addEventListener("hashchange", openConnectFromHash);
 openConnectFromHash();
 $("add-close").addEventListener("click", () => $("add-dialog").close());

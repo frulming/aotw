@@ -78,6 +78,7 @@ Near the top of `index.html` there's a list called `UI`. Change any `true` to `f
 | `shuffle` | Covers glide to their new spots when you filter or sort |
 | `skeleton` | Shimmering placeholders while covers load |
 | `liner` | The ⓘ that flips covers to their liner notes (with it off, the member, year and length show under each cover again) |
+| `wiki` | A one-line artist summary and a **Wikipedia** button in the "This week" spot. It only shows when Wikipedia has a page about that artist as a musician or band, using Japanese Wikipedia if there's no English page |
 
 To preview the page with all of them off, add `?classic` to the address: `…/aotw/?classic`.
 

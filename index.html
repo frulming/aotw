@@ -491,6 +491,10 @@
   .hero-meta button.who { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer;
     text-decoration: underline dashed; text-underline-offset: 4px; text-decoration-thickness: 1px; border-radius: 0; }
   .hero-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .hero-bio { margin: 10px 0 0; max-width: 560px; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .88;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-bio[hidden] { display: none; }
+  .hero-bio-src { color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
   .hero-play { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 999px; font-weight: 650; font-size: 15px;
     background: var(--btn, var(--accent)); color: #fff; border: 0; cursor: pointer; text-decoration: none; }
   .hero-play:hover { filter: brightness(1.1); }
@@ -751,6 +755,7 @@ const UI = {
   shuffle:    true,   // covers glide to their new spots when you filter or sort
   skeleton:   true,   // shimmering placeholders while covers load
   liner:      true,   // ⓘ on each cover flips it over to its liner notes
+  wiki:       true,   // short artist summary + Wikipedia button in the "This week" spot
 };
 if (CLASSIC) Object.keys(UI).forEach(k => UI[k] = false);
 Object.entries(UI).forEach(([k, on]) => document.documentElement.classList.toggle("ui-" + k, on));
@@ -1388,13 +1393,74 @@ function renderHero(a) {
       <a class="hero-title" href="${esc(href)}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
       <a class="hero-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener">${esc(a.Artist)}</a>
       <div class="hero-meta">Picked by <button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks">${esc(a["Band Member"])}</button>${bits ? " · " + esc(bits) : ""}</div>
+      <p class="hero-bio" id="hero-bio" hidden></p>
       <div class="hero-actions">
         ${id ? `<button type="button" class="hero-play" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}">▶ Play</button>` : ""}
         <a class="hero-play${id ? " secondary" : ""}" href="${esc(href)}" target="_blank" rel="noopener">Open in ${where} ↗</a>
+        <a class="hero-play secondary" id="hero-wiki" href="#" target="_blank" rel="noopener" hidden>Wikipedia ↗</a>
       </div>
     </div>`;
   markLoaded(h, ".sleeve-cover");
   h.hidden = false;
+  if (UI.wiki) showWiki(a.Artist);
+}
+
+// ---------- Wikipedia: a one-line summary of this week's artist ----------
+// Asks Wikipedia for the artist and only accepts a page whose name matches and that's about a musician or band.
+// English Wikipedia first, then Japanese. Results (and misses) are remembered in this browser for a week.
+const WIKI_MUSIC = {
+  en: /\b(band|musician|singer|rapper|songwriter|composer|guitarist|drummer|bassist|pianist|saxophonist|trumpeter|keyboardist|vocalist|dj|disc jockey|record producer|producer|duo|trio|group|ensemble|orchestra|collective|artist|multi-instrumentalist|hip hop|rock|jazz|pop|electronic music|metal|punk)\b/i,
+  ja: /(バンド|歌手|ミュージシャン|作曲家|作詞家|ギタリスト|ドラマー|ベーシスト|ピアニスト|キーボーディスト|ボーカリスト|音楽家|音楽グループ|ユニット|ラッパー|DJ|プロデューサー|シンガーソングライター)/,
+};
+const wikiNorm = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\s*\([^)]*\)\s*$/, "").replace(/^the\s+/, "").replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, "");
+async function wikiLookup(artist, lang) {
+  const q = new URLSearchParams({ action: "query", format: "json", origin: "*", redirects: "1", generator: "search",
+    gsrsearch: artist, gsrlimit: "6", prop: "description|extracts|pageprops", exintro: "1", explaintext: "1",
+    exsentences: "2", exlimit: "6", ppprop: "disambiguation" });
+  const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?${q}`);
+  if (!r.ok) throw new Error("wiki " + r.status);
+  const pages = Object.values((await r.json())?.query?.pages || {}).sort((x, y) => (x.index || 0) - (y.index || 0));
+  const want = wikiNorm(artist);
+  for (const p of pages) {
+    if (p.pageprops && "disambiguation" in p.pageprops) continue;
+    if (wikiNorm(p.title) !== want) continue;
+    const about = `${p.description || ""} ${p.extract || ""}`;
+    if (!WIKI_MUSIC[lang].test(about)) continue;
+    let text = (p.extract || p.description || "").replace(/\s*\([^()]*\)/g, "").replace(/\s+/g, " ").trim();
+    const first = lang === "ja" ? text.split("。")[0] + "。" : (text.match(/^.+?[.!?](\s|$)/) || [text])[0].trim();
+    text = first.length > 240 ? first.slice(0, 237).replace(/\s+\S*$/, "") + "…" : first;
+    return { url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`, text, lang };
+  }
+  return null;
+}
+let wikiAsk = 0;
+async function showWiki(artist) {
+  const ask = ++wikiAsk, key = wikiNorm(artist);
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem("aotw-wiki") || "{}"); } catch {}
+  let hit = cache[key];
+  const fresh = hit && Date.now() - hit.t < (hit.url ? 7 : 1) * 864e5;
+  if (!fresh) {
+    hit = null;
+    try {
+      hit = (await wikiLookup(artist, "en")) || (await wikiLookup(artist, "ja"));
+      cache[key] = { ...(hit || {}), t: Date.now() };
+      try { localStorage.setItem("aotw-wiki", JSON.stringify(cache)); } catch {}
+    } catch { return; }                      // offline or Wikipedia unreachable: just leave it out
+  }
+  if (ask !== wikiAsk || !hit || !hit.url) return;
+  const bio = $("hero-bio"), btn = $("hero-wiki");
+  if (!bio || !btn) return;
+  const ja = hit.lang === "ja";
+  if (hit.text) {
+    bio.innerHTML = `${esc(hit.text)} <span class="hero-bio-src">From ${ja ? "Japanese " : ""}Wikipedia</span>`;
+    if (ja) bio.lang = "ja";
+    bio.hidden = false;
+  }
+  btn.href = hit.url;
+  btn.textContent = ja ? "Wikipedia (Japanese) ↗" : "Wikipedia ↗";
+  btn.hidden = false;
 }
 $("hero").addEventListener("click", e => {
   const p = e.target.closest(".hero-play[data-id]");

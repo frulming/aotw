@@ -113,4 +113,6 @@ The spin wheel from the old `band-picker` repo now lives in `picker/` at `…/ao
 
 After a spin, tap **Yes** to take it off the wheel, then **Make it the Album of the Week →** to open the add form with the artist and album already filled in.
 
+**Starring for your own pick:** tap **☆ Star for my pick** after a spin, or the ☆ next to any artist in **Browse list**. Starred artists stay on the wheel and also show in a **★ Starred for my pick** list on the picker page. When it's your turn, tap **Make it AOTW →** next to one: it comes off the wheel and the starred list, and the album form opens already filled in. Stars are saved in a third `Starred` column of `picker/bands.csv` (`yes` for starred), so they show on every device.
+
 The repo is public, so `picker/bands.csv` itself can be read on GitHub by anyone who goes looking. The page just doesn't show it.

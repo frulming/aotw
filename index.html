@@ -1,2015 +1,979 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Album of the Week</title>
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" id="favicon">
-<link rel="icon" type="image/png" sizes="192x192" href="vinyl.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#111111">
+<title>Band Picker</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111418">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="AOTW">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-  :root {
-    --bg: #f6f6f4; --surface: #ffffff; --border: #e4e4e0;
-    --text: #191919; --text-2: #666666; --grid: #ececec;
-    --bar: #257de0; --bar-hover: #1b64be; --accent: #257de0;
-    --row-hover: #f3f7fd; --input: #ffffff; --btn: #257de0;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #111111; --surface: #191919; --border: #2c2c2c;
-      --text: #efefef; --text-2: #9c9c9c; --grid: #2a2a2a;
-      --bar: #338ced; --bar-hover: #6aabf1; --accent: #519ced;
-      --row-hover: #1f2733; --input: #222222; --btn: #2370cd;
-    }
-  }
+  :root { --bg:#111418; --card:#1b2027; --text:#e8eaed; --muted:#8b939e; --accent:#ff6b3d; --ok:#3ccf7a; --err:#ff5c5c; --line:#333a44; }
   * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
-  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-  /* centered title + latest pick; the install button sits top-right */
-  header { position: relative; justify-content: center; text-align: center; }
-  header > div { max-width: 760px; }
-  .page-foot { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
-  .connect-link { background: transparent; border: 1px solid var(--border); color: var(--text-2); font-weight: 500; font-size: 14px;
-    padding: 8px 16px; border-radius: 999px; cursor: pointer; }
-  .connect-link:hover { color: var(--text); border-color: var(--text-2); filter: none; }
-  @media (max-width: 720px) { .connect-link { min-height: 44px; } }
-  .page-foot:not(:has(:not([hidden]))) { display: none; }
-  @media (max-width: 720px) {
-    header { flex-direction: column; align-items: center; gap: 10px; }
-  }
-  h1 { font-size: 28px; margin: 0; letter-spacing: -0.02em; }
-  /* the page title is only read out by screen readers; the browser tab still says AOTW */
-  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .ui-hero header { margin-bottom: 0; }
-  .ui-hero .hero { margin-top: 4px; }
-  h2 { font-size: 16px; margin: 0 0 4px; }
-  .sub { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif;
+         padding:max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  /* Album-art background. No CSS filter or negative z-index here: iPhone Safari can drop those on big fixed layers.
+     The dark gradient keeps text readable; the card's backdrop blur softens the art behind it. */
+  #bg { position:fixed; top:0; right:0; bottom:0; left:0; z-index:0; pointer-events:none;
+        background-color:var(--bg); background-position:center; background-size:cover; background-repeat:no-repeat;
+        opacity:0; transition:opacity .9s ease; -webkit-transform:translateZ(0); transform:translateZ(0); }
+  #bg.on { opacity:1; }
+  /* While a cover is showing, let it come through the card too (that's most of the screen on a phone). */
+  body.has-art .card { background:rgba(18,21,26,.58); -webkit-backdrop-filter:blur(22px) saturate(1.2); backdrop-filter:blur(22px) saturate(1.2); }
+  .art-link { display:inline-block; margin-top:10px; font-size:.8rem; color:var(--muted); text-decoration:none; }
+  .art-link:hover { color:var(--text); }
+  .card { position:relative; z-index:1; transition:background-color .9s ease;
+         background:rgba(27,32,39,.86); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border-radius:16px; padding:28px 24px; width:100%; max-width:520px; text-align:center; }
+  h1 { margin:0 0 4px; font-size:1.4rem; }
+  .count { color:var(--muted); font-size:.9rem; margin-bottom:12px; }
 
-  /* --- chart tabs --- */
-  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-  .tabs [role=tab] { background: none; border: 0; border-radius: 8px; color: var(--text-2); font-size: 16px; font-weight: 600;
-    padding: 6px 12px; margin-left: -12px; margin-right: 12px; }
-  .tabs [role=tab]:hover { filter: none; color: var(--text); }
-  .tabs [role=tab][aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
-  .tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* prize wheel */
+  .wheel-wrap { position:relative; width:min(340px, 100%); aspect-ratio:1; margin:14px auto 18px; }
+  #wheelCanvas { width:100%; height:100%; display:block; border-radius:50%; cursor:pointer;
+                 box-shadow:0 10px 30px rgba(0,0,0,.45); }
+  .pointer { position:absolute; left:50%; top:-8px; transform:translateX(-50%); width:0; height:0; z-index:2;
+             border-left:14px solid transparent; border-right:14px solid transparent; border-top:28px solid #fff;
+             filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); pointer-events:none; }
+  .hub { position:absolute; left:50%; top:50%; width:27%; height:27%; transform:translate(-50%,-50%);
+         border-radius:50%; background:#2e3192; border:4px solid #c9ccd6; color:#f2687a; padding:0;
+         font:800 clamp(1rem, 5.5vw, 1.65rem)/1 Impact, 'Arial Narrow Bold', 'Helvetica Neue', system-ui, sans-serif;
+         letter-spacing:.03em; box-shadow:0 4px 14px rgba(0,0,0,.45); transition:transform .15s; }
+  .hub:hover:not(:disabled) { transform:translate(-50%,-50%) scale(1.05); }
+  .hub:disabled { opacity:.55; cursor:default; }
 
-  /* --- vinyl add button --- */
-  .vinyl-btn { position: relative; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; line-height: 0;
-    filter: drop-shadow(0 0 1px rgba(255,255,255,.35)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
-  .vinyl-btn:hover { filter: drop-shadow(0 0 1px rgba(255,255,255,.5)) drop-shadow(0 10px 20px rgba(0,0,0,.55)); }
-  .vinyl-btn img { display: block; width: 84px; height: 84px; transition: transform .6s cubic-bezier(.2,.7,.2,1); }
-  @media (hover: hover) { .vinyl-btn:hover img { transform: rotate(200deg); } }
-  .vinyl-btn:focus-visible img { transform: rotate(200deg); }
-  .vinyl-btn:active img { transform: rotate(240deg) scale(.96); }
-  .vinyl-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  .vinyl-plus { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--btn);
-    color: #fff; font-size: 22px; font-weight: 600; line-height: 28px; text-align: center; border: 2px solid var(--surface);
-    box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-  @media (prefers-reduced-motion: reduce) { .vinyl-btn img { transition: none; } .vinyl-btn:hover img { transform: none; } }
-  @media (prefers-color-scheme: light) { .vinyl-btn { filter: drop-shadow(0 6px 12px rgba(0,0,0,.3)); } }
+  .pick { min-height:70px; display:flex; align-items:center; justify-content:center;
+          font-size:1.8rem; font-weight:700; line-height:1.2; margin-bottom:16px; word-break:break-word; }
+  .pick.empty { color:var(--muted); font-size:1rem; font-weight:400; }
+  .pick-wrap { display:flex; align-items:center; justify-content:center; gap:18px; margin-bottom:16px; }
+  .pick-wrap .pick { margin-bottom:0; }
+  .cover-link { display:none; flex:none; border-radius:10px; line-height:0; }
+  .cover { width:120px; height:120px; object-fit:cover; border-radius:10px; opacity:0; transform:scale(.92);
+           box-shadow:0 8px 24px rgba(0,0,0,.55); transition:opacity .6s ease, transform .6s ease; }
+  .pick-wrap.has-cover .cover-link { display:block; }
+  .pick-wrap.has-cover .cover.shown { opacity:1; transform:none; }
+  .pick-wrap.has-cover .pick { justify-content:flex-start; text-align:left; font-size:1.5rem; }
+  @media (max-width:380px) { .cover { width:96px; height:96px; } .pick-wrap.has-cover .pick { font-size:1.25rem; } }
+  .album { font-size:1.1rem; font-weight:400; font-style:italic; color:var(--muted); margin-top:6px; }
+  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  button { border:0; border-radius:10px; padding:14px 22px; font-size:1rem; font-weight:600; cursor:pointer; color:#fff; font-family:inherit; }
+  button:disabled { opacity:.4; cursor:default; }
+  .primary { background:var(--accent); }
+  .yes { background:var(--ok); color:#06210f; min-width:140px; }
+  .ghost { background:transparent; color:var(--muted); border:1px solid var(--line); padding:8px 14px; font-size:.85rem; font-weight:500; }
+  .danger { color:var(--err); border-color:#5a2a2a; }
+  .hidden { display:none !important; }
+  .back { position:absolute; top:14px; left:16px; color:var(--muted); text-decoration:none; font-size:.85rem; }
+  .back:hover { color:var(--text); }
+  .gate { padding:30px 6px 10px; }
+  .gate p { color:var(--muted); margin:10px 0 20px; }
+  .gate a.primary { display:inline-block; text-decoration:none; color:#fff; border-radius:10px; padding:12px 20px; font-weight:600; }
+  .aotw-link { display:inline-block; margin-top:12px; color:var(--accent); font-weight:600; text-decoration:none; }
+  .hint { color:var(--muted); font-size:.85rem; margin-top:12px; }
+  .status { min-height:1.2em; margin-top:14px; font-size:.85rem; color:var(--muted); }
+  .status.err { color:var(--err); }
 
-  /* --- tile edit/delete --- */
-  .tile { position: relative; }
-  .tile-tools { position: absolute; top: 8px; right: 8px; z-index: 3; }
-  .tile-edit { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0; font-size: 15px; line-height: 34px;
-    background: rgba(0,0,0,.6); color: #fff; opacity: 0; transition: opacity .12s; backdrop-filter: blur(4px); }
-  .tile:hover .tile-edit, .tile-edit:focus-visible, .tile.menu-open .tile-edit { opacity: 1; }
-  .tile-edit:hover { filter: none; background: rgba(0,0,0,.8); }
-  @media (hover: none) { .tile-edit { opacity: .9; width: 30px; height: 30px; line-height: 30px; font-size: 13px; } }
-  .tile-menu.flip { right: auto; left: 0; }
-  .tile-menu { position: absolute; top: 40px; right: 0; min-width: 190px; padding: 6px; border-radius: 10px; background: var(--surface);
-    border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; }
-  .tile-menu button { background: none; border: 0; color: var(--text); text-align: left; font-weight: 500; font-size: 14px;
-    padding: 9px 12px; border-radius: 6px; white-space: nowrap; }
-  .tile-menu button:hover, .tile-menu button:focus-visible { filter: none; background: var(--row-hover); outline: none; }
-  .tile-menu .menu-del { color: #dc3c3d; }
-  .tile-menu .menu-del.armed { background: #dc3c3d; color: #fff; font-weight: 600; }
-  #sort { flex: 0 0 auto; width: auto; }
-  /* --- newest-cover backdrop --- */
-  .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s ease; }
-  .backdrop.on { opacity: 1; }
-  .backdrop::before { content: ""; position: absolute; inset: 0; background-image: var(--cover-url); background-size: cover;
-    background-position: center 30%; }
-  .backdrop::after { content: ""; position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(17,17,17,.28) 0%, rgba(17,17,17,.5) 35%, rgba(17,17,17,.78) 70%, rgba(17,17,17,.9) 100%); }
-  @media (prefers-color-scheme: light) {
-    .backdrop::after { background: linear-gradient(180deg, rgba(246,246,244,.25) 0%, rgba(246,246,244,.55) 35%, rgba(246,246,244,.82) 70%, rgba(246,246,244,.92) 100%); }
-  }
-  body.has-backdrop header h1, body.has-backdrop header .sub, body.has-backdrop .now-pick { text-shadow: 0 1px 12px rgba(0,0,0,.6), 0 1px 2px rgba(0,0,0,.5); }
-  @media (prefers-color-scheme: light) {
-    body.has-backdrop header h1, body.has-backdrop header .sub, body.has-backdrop .now-pick { text-shadow: 0 1px 12px rgba(255,255,255,.8); }
-  }
-  body.has-backdrop header .sub, body.has-backdrop .now-pick { color: var(--text); }
-  body.has-backdrop { background: var(--bg); }
-  body.has-backdrop .card { background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-  /* --- collapsible charts inside the albums card --- */
-  .head-pills { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-  a.pill-btn { text-decoration: none; color: var(--text); }
-  .pill-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--input); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .pill-btn:hover { filter: none; border-color: var(--accent); background: var(--row-hover); }
-  .pill-btn[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .pill-btn .chev { transition: transform .2s; color: var(--text-2); }
-  .pill-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
-  .panel-title { margin: 0; font-size: 16px; }
-  #genres .bar-row { grid-template-columns: 170px 1fr; width: 100%; background: none; border: 0; color: var(--text);
-    font: inherit; font-weight: 400; text-align: left; padding: 5px 0; border-radius: 6px; }
-  #genres .bar-row:hover { filter: none; }
-  #genres .name { text-align: right; font-size: 14px; }
-  #genres .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
-  .cat-empty { color: var(--text-2); font-size: 14px; padding: 28px 4px; margin: 0; }
-  .charts { margin: 6px 0 18px; padding: 14px 16px 6px; border: 1px solid var(--border); border-radius: 12px;
-    background: color-mix(in srgb, var(--input) 70%, transparent); }
-  @media (max-width: 720px) { .head-pills { order: 3; flex: 1 1 100%; } .head-pills > * { flex: 1 1 auto; justify-content: center; } }
+  .banner { display:flex; gap:10px; align-items:center; justify-content:space-between; text-align:left;
+            background:#3a2e12; color:#ffd479; border-radius:10px; padding:10px 12px; font-size:.85rem; margin-bottom:16px; }
+  .banner.expired { background:#3a1616; color:#ff8a8a; }
+  .banner button { flex:none; padding:6px 10px; font-size:.8rem; color:inherit; border-color:currentColor; }
 
-  /* --- install button --- */
-  .install-btn { align-self: flex-start; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text);
-    border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-weight: 600; backdrop-filter: blur(8px); }
-  .install-btn:hover { filter: none; border-color: var(--accent); }
+  details { margin-top:22px; text-align:left; color:var(--muted); font-size:.9rem; }
+  summary { cursor:pointer; }
+  ul { padding-left:20px; max-height:200px; overflow:auto; }
+  li { margin:4px 0; }
+  li button { margin-left:8px; padding:2px 8px; font-size:.75rem; }
+  .footer { margin-top:20px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
 
-  /* --- member stats --- */
-  .mstats { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); }
-  .mstats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-  .mstats-head h3 { margin: 0; font-size: 18px; }
-  .mstats-head .sub { color: var(--text-2); font-size: 13px; margin-left: 8px; font-weight: 400; }
-  .mstats-close { background: none; border: 1px solid var(--border); color: var(--text-2); border-radius: 999px; padding: 4px 12px; font-weight: 500; font-size: 13px; }
-  .mstats-close:hover { filter: none; color: var(--text); border-color: var(--accent); }
-  .mstats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
-  .stat { background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-  .stat .k { color: var(--text-2); font-size: 12px; margin-bottom: 4px; }
-  .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-  .stat .v small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 4px; }
-  .stat .d { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .mstats-note { color: var(--text-2); font-size: 12px; margin: 10px 0 0; }
-  @media (max-width: 720px) { .mstats-grid { grid-template-columns: repeat(2, 1fr); } .stat .v { font-size: 19px; } }
-  /* running as an installed app */
-  @media (display-mode: standalone) { main { padding-top: max(32px, env(safe-area-inset-top)); } .install-btn { display: none !important; } }
+  .panel { text-align:left; background:#151a20; border-radius:12px; padding:16px; margin-top:20px; font-size:.9rem; }
+  .panel label { display:block; margin:10px 0 4px; color:var(--muted); }
+  .panel input { width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); background:#0d1014; color:var(--text); font-size:.95rem; font-family:inherit; }
+  .panel .row { justify-content:flex-start; margin-top:14px; }
+  .panel .row button { padding:10px 16px; font-size:.9rem; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .panel-head button { padding:4px 10px; }
+  .sub { color:var(--muted); margin-top:6px; }
 
-  .now-pick { color: var(--text-2); font-size: 14px; margin: 6px 0 0; }
-  .now-pick a { color: var(--text); font-weight: 650; text-decoration: none; border-bottom: 1px solid currentColor; }
-  .now-pick a:hover { color: var(--accent); }
-  .now-pick button.who { background: none; border: 0; padding: 0; font: inherit; color: var(--text); font-weight: 650; cursor: pointer;
-    border-radius: 0; text-decoration: underline dashed; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-  .now-pick button.who:hover { color: var(--accent); filter: none; }
-  @media (prefers-reduced-transparency: reduce) { .backdrop { display: none; } }
-  .card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-
-  /* Bar chart */
-  .chart { margin-top: 14px; position: relative; }
-  .record-btn { position: relative; padding: 0; background: none; border: 0; cursor: pointer; line-height: 0;
-    filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); transition: transform .15s ease, filter .15s ease; }
-  .record-btn:hover { transform: translateY(-2px) rotate(-1deg); filter: drop-shadow(0 8px 16px rgba(0,0,0,.45)); }
-  .record-btn:active { transform: translateY(0); }
-  .record-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
-  .record-btn img { display: block; width: 109px; height: 72px; }
-  .record-label { position: absolute; top: 0; bottom: 0; left: 35.5%; right: 1%; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 2px; color: #2b2b2b; font-size: 11px; font-weight: 650; line-height: 1.1;
-    letter-spacing: .01em; text-align: center; }
-  .record-label b { font-size: 20px; font-weight: 600; line-height: 1; }
-  .playlist-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
-    border: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600;
-    background: var(--input); transition: border-color .12s, background .12s; white-space: nowrap; }
-  .playlist-link:hover { border-color: #1DB954; background: var(--row-hover); }
-  .playlist-link .pl-sub { color: var(--text-2); font-weight: 400; font-size: 13px; }
-  @media (max-width: 720px) { .playlist-link .pl-sub { display: none; } }
-  .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .list-head h2 { margin: 0; }
-  .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .chart-head h2 { margin: 0; }
-  .total { color: var(--text-2); font-size: 14px; white-space: nowrap; }
-  .total b { color: var(--text); font-size: 22px; font-weight: 650; margin-left: 6px; font-variant-numeric: tabular-nums; }
-  .bar-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 12px; padding: 5px 0; cursor: pointer; border-radius: 6px; }
-  .bar-row .name { text-align: right; font-size: 14px; }
-  .bar-track { position: relative; height: 26px; display: flex; align-items: center; }
-  .bar { height: 22px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; transition: background .12s; }
-  .bar-row:hover .bar, .bar-row.active .bar { background: var(--bar-hover); }
-  .bar-row.dim .bar { opacity: .35; }
-  .bar-val { margin-left: 8px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .bar-row.active .name { font-weight: 650; }
-  .bar-row.former .name { color: var(--text-2); opacity: .7; }
-  .bar-row.former .bar { background: color-mix(in srgb, var(--text-2) 45%, transparent); }
-  .bar-row.former:hover .bar, .bar-row.former.active .bar { background: color-mix(in srgb, var(--text-2) 75%, transparent); }
-  .bar-row.former.active .name { opacity: 1; }
-
-  .tooltip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); font-size: 13px;
-    padding: 6px 10px; border-radius: 6px; white-space: nowrap; opacity: 0; transition: opacity .1s; z-index: 5; }
-  .hint { color: var(--text-2); font-size: 13px; margin-top: 10px; }
-
-  /* Form */
-  dialog { width: min(760px, calc(100vw - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 14px; padding: 20px 22px 18px; }
-  dialog::backdrop { background: rgba(0,0,0,.55); }
-  .dialog-head { display: flex; align-items: center; justify-content: space-between; }
-  button.close { background: transparent; color: var(--text-2); font-size: 16px; padding: 4px 8px; font-weight: 400; }
-  button.close:hover { color: var(--text); filter: none; }
-  form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; margin-top: 12px; }
-  .span2 { grid-column: span 2; }
-  #add-form .form-actions { grid-column: 3; grid-row: span 2; justify-self: end; align-self: end; display: flex; flex-direction: column; gap: 8px; min-width: 110px; }
-  #add-form .cancel-btn { background: transparent; color: var(--text-2); border: 1px solid var(--border); font-weight: 500; }
-  #add-form .cancel-btn:hover { color: var(--text); border-color: var(--text-2); filter: none; }
-  @media (max-width: 720px) { #add-form .form-actions { grid-column: auto; grid-row: auto; justify-self: stretch; } }
-  .opt { color: var(--text-2); opacity: .8; font-size: 12px; }
-  .album-cell { display: flex; align-items: center; gap: 16px; }
-  .album-cell > a:first-child { color: inherit; text-decoration: none; border: 0; }
-  .cover { width: 100px; height: 100px; border-radius: 8px; flex: 0 0 100px; display: block; object-fit: cover; background: var(--grid); }
-  button.play { position: relative; padding: 0; border: 0; background: none; border-radius: 8px; cursor: pointer; flex: 0 0 100px; }
-  button.play:hover { filter: none; }
-  .play-icon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28px;
-    background: rgba(0,0,0,.5); border-radius: 8px; opacity: 0; transition: opacity .12s; }
-  button.play:hover .play-icon, button.play:focus-visible .play-icon, button.play.now .play-icon { opacity: 1; }
-  button.play.now .play-icon { background: rgba(37,125,224,.75); }
-  @media (hover: none) {
-    .play-icon { inset: auto 6px 6px auto; width: 28px; height: 28px; border-radius: 50% !important; font-size: 11px !important;
-      opacity: .95; background: rgba(0,0,0,.6); padding-left: 2px; }
-    button.play.now .play-icon { background: rgba(37,125,224,.9); }
-  }
-  .player { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); z-index: 40;
-    border-radius: 14px; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
-  .player iframe { display: block; width: 100%; height: 152px; border: 0; border-radius: 12px; }
-  .player-close { position: absolute; top: -12px; right: -10px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
-    background: var(--surface); color: var(--text); border: 1px solid var(--border); font-size: 12px; font-weight: 600; }
-  body.playing main { padding-bottom: 200px; }
-  body.playing .toast { bottom: 184px; }
-  .cover.none { display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 28px; opacity: .6; }
-  .src { display: inline-flex; flex: 0 0 auto; margin-left: -6px; opacity: .9; }
-  .src svg { display: block; }
-  td a.album { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
-  td a.album:hover { color: var(--accent); border-bottom-color: var(--accent); }
-  td a.album .ext { color: var(--text-2); font-size: 11px; margin-left: 4px; }
-  label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
-  input, select { width: 100%; font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 10px; }
-  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button, .btn { font: inherit; font-weight: 600; background: var(--btn); color: #fff; border: 0; border-radius: 8px;
-    padding: 9px 16px; cursor: pointer; text-decoration: none; white-space: nowrap; display: inline-block; }
-  button:hover, .btn:hover { filter: brightness(1.08); }
-  .form-note { color: var(--text-2); font-size: 13px; margin-top: 10px; min-height: 1em; }
-  .form-note.ok { color: var(--text); }
-  button:disabled { opacity: .6; cursor: progress; }
-  button.secondary { background: transparent; color: var(--text-2); border: 1px solid var(--border); font-weight: 500; }
-  .connect { margin-top: 12px; font-size: 13px; color: var(--text-2); }
-  .connect summary { cursor: pointer; }
-  .connect a { color: var(--accent); }
-  .connect-body { margin-top: 8px; }
-  .connect-body p { margin: 0 0 8px; }
-  .connect-body ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.7; }
-  .token-row { display: flex; gap: 8px; max-width: 560px; }
-  .token-row input { flex: 1; }
-
-  /* Table */
-  .table-tools { display: flex; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
-  .table-tools input { flex: 1 1 240px; }
-  .table-tools select { flex: 0 0 180px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--border);
-    cursor: pointer; user-select: none; white-space: nowrap; }
-  th .arrow { opacity: .6; }
-  td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
-  th.actions, td.actions { width: 112px; text-align: right; white-space: nowrap; padding-right: 4px; }
-  button.edit { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 6px; font-size: 13px;
-    opacity: 0; transition: opacity .12s; }
-  tbody tr:hover button.edit, button.edit:focus-visible { opacity: 1; }
-  button.edit:hover { filter: none; background: var(--row-hover); }
-  @media (hover: none) { button.edit { opacity: .7; } }
-  button.del { background: transparent; color: var(--text-2); font-weight: 400; padding: 2px 8px; font-size: 14px;
-    opacity: 0; transition: opacity .12s; }
-  tbody tr:hover button.del, button.del:focus-visible, button.del.armed { opacity: 1; }
-  button.del:hover { filter: none; background: var(--row-hover); }
-  button.del.armed { background: #dc3c3d; color: #fff; font-weight: 600; font-size: 13px; }
-  @media (hover: none) { button.del { opacity: .7; } }
-  td.num { color: var(--text-2); font-variant-numeric: tabular-nums; width: 44px; }
-  tbody tr:hover { background: var(--row-hover); }
-  .count { color: var(--text-2); font-size: 13px; }
-  .error { color: #dc3c3d; }
-  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); background: var(--text); color: var(--surface);
-    padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
-    max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); z-index: 50; }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-  /* --- hours, decade chart --- */
-  .total .hours b { font-size: 22px; }
-  .cols { display: flex; align-items: flex-end; gap: 10px; height: 170px; margin-top: 14px; padding-top: 18px; }
-  button.col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-    gap: 6px; padding: 0; background: none; border: 0; color: var(--text); cursor: pointer; font-weight: 400; }
-  button.col:hover { filter: none; }
-  button.col:disabled { cursor: default; }
-  .col-bar { width: 100%; max-width: 56px; background: var(--bar); border-radius: 4px 4px 0 0; transition: background .12s, opacity .12s; }
-  button.col:hover .col-bar, button.col.active .col-bar { background: var(--bar-hover); }
-  button.col.dim .col-bar { opacity: .35; }
-  .col-val { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-  .col-name { font-size: 13px; color: var(--text-2); border-top: 1px solid var(--border); width: 100%; padding-top: 6px; }
-  button.col.active .col-name { color: var(--text); font-weight: 650; }
-
-  /* --- tools: decade pill, list/wall switch --- */
-  .pill { background: var(--input); color: var(--text); border: 1px solid var(--accent); border-radius: 999px; font-weight: 500; padding: 6px 12px; }
-  .pill:hover { filter: none; background: var(--row-hover); }
-  .view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex: 0 0 auto; }
-  .view-toggle button { background: var(--input); color: var(--text-2); border: 0; border-radius: 0; font-weight: 500; padding: 8px 12px; }
-  .view-toggle button + button { border-left: 1px solid var(--border); }
-  .view-toggle button[aria-pressed="true"] { background: var(--btn); color: #fff; }
-  .view-toggle button:hover { filter: none; }
-
-  /* --- album cell text --- */
-  .album-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .title-row { display: flex; align-items: center; gap: 8px; }
-  .title-row .src { margin-left: 0; }
-  .meta { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .m-only { display: none; }
-  td.added { color: var(--text-2); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  td.added .dash { opacity: .5; }
-
-  /* --- cover wall --- */
-  .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 22px 18px; margin-top: 8px; }
-  .tile { margin: 0; min-width: 0; }
-  .tile-art { display: block; position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
-    background: var(--grid); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); transition: transform .15s, box-shadow .15s; }
-  @media (hover: hover) { .tile-art:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.35); filter: none; } }
-  .tile-art .cover { width: 100%; height: 100%; flex: none; border-radius: 0; }
-  .tile-art .cover.none { font-size: 42px; }
-  .tile-art .play-icon { font-size: 34px; border-radius: 0; }
-  .tile figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; min-width: 0; }
-  .tile-title { color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile-title:hover { color: var(--accent); }
-  .tile-artist { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  a.tile-artist { color: var(--text); text-decoration: none; }
-  a.tile-artist:hover { color: var(--accent); text-decoration: underline; }
-  .tile-meta .who { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
-  .tile-meta .who:hover { color: var(--accent); text-decoration: underline; filter: none; }
-  .tile-meta { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* --- phone layout --- */
-  @media (max-width: 720px) {
-    main { padding: 20px 12px 48px; }
-    h1 { font-size: 24px; }
-    .card { padding: 16px 14px; border-radius: 10px; }
-    .list-head { flex-wrap: wrap; }
-    .chart-head { flex-wrap: wrap; row-gap: 4px; }
-    .chart-head .total { flex: 1 1 100%; }
-    .list-head h2 { flex: 1 1 auto; }
-    .table-tools select { flex: 1 1 140px; }
-    .view-toggle { flex: 1 1 auto; }
-    .view-toggle button { flex: 1; }
-    thead { display: none; }
-    table, tbody, tr, td { display: block; }
-    tbody tr { position: relative; padding: 12px 0; border-bottom: 1px solid var(--grid); }
-    tbody tr:hover { background: none; }
-    td { padding: 0; border: 0; }
-    td.num, td.artist, td.member, td.added { display: none; }
-    .album-cell { gap: 12px; align-items: flex-start; }
-    .album-cell .cover, .album-cell button.play { width: 76px; height: 76px; flex: 0 0 76px; }
-    .album-text { padding-right: 64px; gap: 3px; }
-    .album-text .album { font-size: 15px; font-weight: 600; border-bottom: 0; }
-    .m-only { display: block; }
-    .m-artist { font-size: 14px; }
-    .m-picked { color: var(--text-2); font-size: 12px; }
-    td.actions { position: absolute; top: 10px; right: 0; width: auto; padding: 0; }
-    button.edit, button.del { opacity: .75; }
-    .wall { grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
-    #sort { flex: 1 1 100%; width: 100%; }
-    .vinyl-btn img { width: 64px; height: 64px; }
-    .vinyl-plus { width: 24px; height: 24px; font-size: 18px; line-height: 22px; }
-    .tabs [role=tab] { font-size: 15px; padding: 6px 10px; margin-right: 0; }
-    .tabs [role=tab]:first-child { margin-left: -10px; }
-    #genres .bar-row { grid-template-columns: 110px 1fr; }
-
-    .cols { height: 140px; gap: 6px; }
-    .player { bottom: 8px; }
-  }
-  @media (max-width: 720px) {
-    form { grid-template-columns: 1fr; }
-    .span2 { grid-column: auto; }
-    .bar-row { grid-template-columns: 70px 1fr; }
-  }
-
-  /* --- install guide --- */
-  .install-dialog { width: min(440px, calc(100vw - 32px)); }
-  .install-dialog h2 { margin: 0; font-size: 19px; }
-  .install-app { display: flex; gap: 14px; align-items: center; margin: 14px 0 6px; }
-  .install-app img { border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.35); flex: none; }
-  .install-app b { display: block; font-size: 16px; }
-  .install-app span { color: var(--text-2); font-size: 14px; }
-  .install-steps { list-style: none; counter-reset: st; margin: 14px 0 4px; padding: 0; display: grid; gap: 10px; }
-  .install-steps li { counter-increment: st; display: flex; gap: 12px; align-items: center; font-size: 16px; line-height: 1.35;
-    background: var(--surface-2, rgba(127,127,127,.08)); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
-  .install-steps li::before { content: counter(st); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--accent); color: var(--accent-ink, #fff); font-weight: 700; font-size: 14px; }
-  .install-steps .ico { display: inline-grid; place-items: center; vertical-align: -6px; width: 26px; height: 26px; border-radius: 7px;
-    background: rgba(127,127,127,.18); margin: 0 2px; }
-  .install-steps .ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .install-note { color: var(--text-2); font-size: 13.5px; margin: 10px 2px 4px; }
-  .install-note:empty { display: none; }
-  .install-copy { width: 100%; min-height: 46px; margin-top: 8px; }
-
-  /* ================= iPhone / touch polish ================= */
-  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  button, a, select, input, .tile-art { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-  main { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
-  .toast { bottom: calc(28px + env(safe-area-inset-bottom)); }
-  .player { bottom: calc(14px + env(safe-area-inset-bottom)); }
-  dialog { max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
-  @media (max-width: 720px) {
-    main { padding: max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-    /* 16px text in fields stops iPhone from zooming the page when you tap into them */
-    input, select, textarea { font-size: 16px !important; }
-    /* comfortable 44px tap targets */
-    .pill-btn, .playlist-link, .install-btn, .mstats-close, .pill, #search, #member-filter, #sort { min-height: 44px; }
-    .tabs [role=tab] { min-height: 40px; }
-    .tile-edit { width: 38px; height: 38px; line-height: 38px; font-size: 15px; }
-    .tile-tools { top: 6px; right: 6px; }
-    .tile-tools::before { content: ""; position: absolute; inset: -6px; }        /* bigger invisible hit area */
-    .tile-meta button.who, .now-pick button.who { padding: 8px 4px; margin: -8px -4px; }
-    .tile-menu button { padding: 12px 14px; font-size: 15px; }
-    /* header: a bit more compact */
-    h1 { font-size: 25px; }
-    .now-pick { font-size: 13px; line-height: 1.5; }
-    /* filters: search on its own row, member + sort side by side */
-    .table-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .table-tools #search { grid-column: 1 / -1; }
-    .table-tools #cat-pill { grid-column: 1 / -1; }
-    .table-tools select, #sort { width: 100%; min-width: 0; flex: none; padding-left: 10px; padding-right: 6px; }
-    /* stat boxes: keep the small note under the number */
-    .stat { padding: 10px 12px; }
-    .stat .v small { display: block; margin: 2px 0 0; }
-    /* pop-up becomes a sheet from the bottom that scrolls, with Save always reachable */
-    dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; border-bottom: 0;
-      max-height: calc(100dvh - max(24px, env(safe-area-inset-top))); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
-    dialog[open] { animation: sheet-up .22s ease-out; }
-    .install-dialog { width: 100vw; max-width: 100vw; }
-    #add-form .form-actions { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -10px 16px var(--surface); padding-top: 4px; }
-    #add-form .form-actions button { min-height: 46px; }
-    .dialog-head { position: sticky; top: -16px; background: var(--surface); z-index: 2; padding: 4px 0 8px; margin-top: -4px; }
-    button.close { min-width: 44px; min-height: 44px; }
-    /* player: Spotify's compact 80px player, clear of the home bar, close button inside */
-    .player { width: calc(100vw - 16px); bottom: calc(8px + env(safe-area-inset-bottom)); }
-    .player iframe { height: 80px; }
-    .player-close { top: -14px; right: 6px; width: 32px; height: 32px; }
-    body.playing main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
-    body.playing .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
-  }
-  @keyframes sheet-up { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
-
-  /* ================= look-and-feel extras (switch each off in the UI settings) ================= */
-  /* the record itself, used by the hero, the sleeves and nothing else */
-  .disc { border-radius: 50%; aspect-ratio: 1;
-    background:
-      radial-gradient(circle, #0c0c0c 0 3.2%, var(--disc-label, var(--accent)) 3.4% 17%, #121212 17.4% 19%, transparent 19.2%),
-      repeating-radial-gradient(circle, #161616 0 1.1px, #1f1f1f 1.4px 2.6px),
-      #181818;
-    box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.04); }
-  .disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(from 40deg, transparent 0 20%, rgba(255,255,255,.09) 25%, transparent 32% 70%, rgba(255,255,255,.06) 75%, transparent 82%); }
-  @keyframes disc-spin { to { transform: rotate(360deg); } }
-
-  /* 1 · hero */
-  .hero { position: relative; display: flex; align-items: center; gap: 34px; margin: -6px auto 26px; max-width: 980px;
-    padding: 22px 26px; border-radius: 18px; background: color-mix(in srgb, var(--surface) 78%, transparent);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-    box-shadow: 0 18px 50px rgba(0,0,0,.28); }
-  .hero-art { position: relative; flex: none; width: 310px; height: 210px; }
-  .hero-art .disc { position: absolute; left: 108px; top: 6px; width: 198px; animation: disc-spin 7s linear infinite; }
-  .hero-art .sleeve-cover { position: absolute; left: 0; top: 0; width: 210px; height: 210px; border-radius: 8px; overflow: hidden;
-    box-shadow: 0 14px 34px rgba(0,0,0,.5); background: var(--grid); display: grid; place-items: center; font-size: 60px; color: var(--text-2); }
-  .hero-art .sleeve-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .hero-txt { min-width: 0; }
-  .hero-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .16em; color: var(--accent); text-transform: uppercase; }
-  .hero-title { display: block; margin: 6px 0 4px; font-size: clamp(22px, 3.2vw, 34px); line-height: 1.12; font-weight: 750; color: var(--text); text-decoration: none; }
-  .hero-title:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .hero-artist { font-size: 17px; color: var(--text); text-decoration: none; font-weight: 550; }
-  .hero-artist:hover { text-decoration: underline; }
-  .hero-meta { margin-top: 6px; color: var(--text-2); font-size: 14px; }
-  .hero-meta button.who { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer;
-    text-decoration: underline dashed; text-underline-offset: 4px; text-decoration-thickness: 1px; border-radius: 0; }
-  .hero-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-  .hero-bio { margin: 10px 0 0; max-width: 560px; font-size: 14px; line-height: 1.5; color: var(--text); opacity: .88;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .hero-bio[hidden] { display: none; }
-  .hero-bio-src { color: var(--accent); font-size: 12.5px; font-weight: 600; white-space: nowrap;
-    text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  .hero-bio-src:hover { text-decoration-thickness: 2px; }
-  .hero-play { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 999px; font-weight: 650; font-size: 15px;
-    background: var(--btn, var(--accent)); color: #fff; border: 0; cursor: pointer; text-decoration: none; }
-  .hero-play:hover { filter: brightness(1.1); }
-  .hero-play.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
-  .ui-hero .now-pick { display: none !important; }
-
-  /* 2 · record slides out of the sleeve */
-  .ui-sleeve .tile { position: relative; }
-  .ui-sleeve .tile-sleeve { position: relative; }
-  .ui-sleeve .tile-sleeve .disc { position: absolute; top: 4%; left: 4%; width: 92%; z-index: 0;
-    transition: transform .55s cubic-bezier(.2,.8,.2,1); }
-  .ui-sleeve .tile-sleeve .tile-art { z-index: 1; }
-  @media (hover: hover) {
-    .ui-sleeve .tile:hover { z-index: 3; }
-    .ui-sleeve .tile:hover .tile-sleeve .disc { transform: translateX(34%) rotate(160deg); }
-  }
-  .ui-sleeve .tile.playing { z-index: 2; }
-  .ui-sleeve .tile.playing .tile-sleeve .disc { transform: translateX(34%); animation: disc-spin 2.4s linear infinite; }
-  .ui-sleeve .tile.playing .tile-sleeve .disc { animation-name: disc-out-spin; }
-  @keyframes disc-out-spin { from { transform: translateX(34%) rotate(0); } to { transform: translateX(34%) rotate(360deg); } }
-
-  /* 3 · tiles tinted by their cover */
-  .ui-tint .tile { background: var(--tint, color-mix(in srgb, var(--text) 5%, var(--surface))); border-radius: 12px; padding: 0 0 2px;
-    transition: background .4s ease; }
-  .ui-tint .tile-art { border-radius: 10px 10px 4px 4px; }
-  .ui-tint .tile figcaption { padding: 2px 11px 9px; }
-  .ui-tint .tile a.tile-artist { color: var(--tint-ink, var(--text)); }
-  .ui-tint .tile .tile-meta { color: var(--tint-meta, var(--text-2)); }
-
-
-  /* 6 · skeletons */
-  @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
-  .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded), .ui-skeleton .sleeve-cover:not(.loaded) {
-    background: linear-gradient(100deg, var(--grid) 30%, color-mix(in srgb, var(--grid) 55%, var(--surface)) 50%, var(--grid) 70%);
-    background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
-  .ui-skeleton .tile-art img.cover, .ui-skeleton .sleeve-cover img { opacity: 0; transition: opacity .35s ease; }
-  .ui-skeleton .loaded img.cover, .ui-skeleton .sleeve-cover.loaded img { opacity: 1; }
-  .skel-tile .skel { border-radius: 8px; }
-  .skel-tile .skel.art { aspect-ratio: 1; }
-  .skel-tile .skel.line { height: 12px; margin-top: 10px; width: 80%; }
-  .skel-tile .skel.line.short { width: 50%; margin-top: 7px; }
-
-  @media (max-width: 720px) {
-    .hero { flex-direction: column; text-align: center; gap: 14px; padding: 18px 16px 20px; margin: -4px 0 18px; }
-    .hero-art { width: 250px; height: 170px; }
-    .hero-art .disc { left: 86px; width: 160px; }
-    .hero-art .sleeve-cover { width: 170px; height: 170px; }
-    .hero-actions { justify-content: center; }
-    .ui-tint .tile figcaption { padding: 2px 9px 8px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .disc, .hero-art .disc { animation: none !important; }
-    .tile-sleeve .disc { transition: none !important; }
-    .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded) { animation: none; }
-  }
-
-  /* 7 · liner notes: the cover flips over */
-  .ui-liner .tile-flip { position: relative; z-index: 1; aspect-ratio: 1; perspective: 900px; }
-  .ui-liner .flip-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,.7,.2,1); }
-  .ui-liner .tile.flipped .flip-inner { transform: rotateY(180deg); }
-  .ui-liner .flip-front, .ui-liner .tile-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-  .ui-liner .flip-front .tile-art { height: 100%; }
-  .ui-liner .tile.flipped .tile-sleeve .disc { transform: none !important; animation: none !important; }
-  .ui-liner .tile.flipped .tile-tools { display: none; }      /* the ✕ takes the pencil's corner while flipped */
-  .ui-liner .tile-back { container-type: inline-size; }
-  .tile-info { position: absolute; left: 7px; bottom: 7px; z-index: 2; width: 28px; height: 28px; padding: 0; border-radius: 50%;
-    border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.55); color: #fff; font: italic 700 14px/26px Georgia, serif;
-    opacity: 0; transition: opacity .15s, transform .15s; cursor: pointer; }
-  .tile:hover .tile-info, .tile-info:focus-visible { opacity: 1; }
-  .tile-info:hover { transform: scale(1.1); background: rgba(0,0,0,.75); filter: none; }
-  @media (hover: none) { .tile-info { opacity: .9; } }
-  .tile-back { transform: rotateY(180deg); border-radius: 10px 10px 4px 4px; overflow: hidden; padding: 11px 12px 10px; cursor: pointer;
-    background: var(--tint, color-mix(in srgb, var(--text) 6%, var(--surface))); color: var(--text);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); display: flex; flex-direction: column; text-align: left; }
-  :root:not(.ui-tint) .tile-back { border-radius: 8px; }
-  .back-close { position: absolute; top: 5px; right: 5px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0;
-    background: transparent; color: var(--tint-meta, var(--text-2)); font-size: 13px; line-height: 26px; cursor: pointer; }
-  .back-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); filter: none; }
-  .back-title { font-weight: 700; font-size: 13.5px; line-height: 1.25; padding-right: 22px;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .back-artist { font-size: 12.5px; color: var(--tint-ink, var(--text)); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .back-facts { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text); }
-  .back-facts > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .back-facts span { color: var(--tint-meta, var(--text-2)); }
-  .back-facts button.who { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 0; min-height: 0;
-    text-decoration: underline dashed; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  .back-links { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; }
-  .back-links a { color: var(--tint-ink, var(--accent)); text-decoration: none; font-weight: 600; }
-  .back-links a:hover { text-decoration: underline; }
-  .back-play { padding: 4px 11px; min-height: 0; border-radius: 999px; font-size: 12px; font-weight: 650; border: 0;
-    background: var(--btn, var(--accent)); color: #fff; cursor: pointer; }
-  @media (max-width: 720px) {
-    .tile-info { width: 34px; height: 34px; line-height: 32px; left: 6px; bottom: 6px; }
-    .tile-back { padding: 9px 9px 8px; }
-    .back-title { font-size: 13px; }
-    .back-facts { font-size: 11.5px; margin-top: 6px; }
-    .back-links { font-size: 11.5px; gap: 5px 8px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .ui-liner .flip-inner { transition: none; } }
-  /* small covers (e.g. iPhone SE): keep only what fits, since the caption below already has the artist */
-  @container (max-width: 150px) {
-    .back-artist, .back-facts .opt, .back-links .artist-link { display: none; }
-    .back-title { font-size: 12px; }
-    .back-facts { font-size: 11px; margin-top: 4px; }
-    .back-links { font-size: 11px; gap: 4px 8px; padding-top: 4px; }
-    .back-play { padding: 3px 9px; font-size: 11px; }
-  }
+  /* browse list */
+  .entries { list-style:none; padding:0; margin:12px 0 0; max-height:360px; overflow:auto; }
+  .entry { display:flex; align-items:center; gap:8px; padding:8px 4px; border-bottom:1px solid #232a33; margin:0; }
+  .entry .name { flex:1; min-width:0; color:var(--text); }
+  .entry .name em { display:block; color:var(--muted); font-size:.85rem; }
+  .entry button { margin:0; padding:5px 10px; font-size:.78rem; flex:none; }
+  .star-btn { background:transparent; color:#f5b544; border:1px solid var(--line); min-width:140px; }
+  .star-btn[aria-pressed="true"] { background:rgba(245,181,68,.14); border-color:rgba(245,181,68,.55); }
+  .star-toggle { flex:none; background:none; border:0; padding:2px 4px !important; margin:0; font-size:1.15rem !important; line-height:1;
+    color:#5d6672; cursor:pointer; min-width:30px; }
+  .star-toggle.on { color:#f5b544; }
+  .star-toggle:hover { color:#f5b544; }
+  .starred { margin-top:22px; text-align:left; border:1px solid rgba(245,181,68,.35); border-radius:12px; padding:10px 12px 4px;
+    background:rgba(245,181,68,.05); }
+  .starred-head { font-weight:600; color:#f5b544; font-size:.95rem; margin-bottom:2px; }
+  .starred-head .sub { color:var(--muted); font-weight:400; }
+  .starred .entry:last-child { border-bottom:0; }
+  .entry button.make-aotw { background:none; border:0; color:var(--accent); font-weight:600; padding:5px 2px; font-size:.82rem; }
+  .entry button.make-aotw:hover { text-decoration:underline; }
+  .chip { flex:none; font-size:.7rem; padding:2px 8px; border-radius:99px; background:#1f3a2a; color:var(--ok); }
+  .entry.editing { flex-wrap:wrap; }
+  .entry.editing input { flex:1 1 140px; padding:8px; }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <div>
-      <h1 class="sr-only">Album of the Week</h1>
-      <p class="now-pick" id="now-pick" hidden></p>
-    </div>
-  </header>
-  <section class="hero" id="hero" hidden aria-label="This week's album"></section>
+<div id="bg" aria-hidden="true"></div>
+<div class="card">
+  <a class="back" href="../">← Album of the Week</a>
+  <div class="gate hidden" id="gate">
+    <h1>Band Picker</h1>
+    <p>This page is private. Connect your GitHub token on Album of the Week to use it on this device.</p>
+    <a class="primary" href="../#connect">Connect on Album of the Week</a>
+  </div>
+  <div id="app">
+  <div class="banner hidden" id="tokenBanner">
+    <span id="tokenMsg"></span>
+    <button class="ghost" id="bannerSettings">Settings</button>
+  </div>
 
+  <h1>Band Picker</h1>
+  <div class="count" id="count">Loading…</div>
 
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <canvas id="wheelCanvas" aria-hidden="true"></canvas>
+    <button class="hub" id="hub" aria-label="Spin the wheel">SPIN</button>
+  </div>
 
-  <section class="card" aria-labelledby="list-title">
-    <div class="list-head">
-      <h2 id="list-title">All albums <span class="count" id="list-count"></span></h2>
-      <div class="head-pills">
-      <button type="button" class="pill-btn" id="stats-toggle" aria-expanded="false" aria-controls="charts">📊 Albums per band member <span class="chev" aria-hidden="true">▾</span></button>
-      <button type="button" class="pill-btn" id="cats-toggle" aria-expanded="false" aria-controls="cats">🏷️ Categories <span class="chev" aria-hidden="true">▾</span></button>
-      <a class="playlist-link" id="playlist-link" href="#" target="_blank" rel="noopener" hidden>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.6-1.1 8-.8 11.1 1.1M7.2 12.3c3-.9 6.6-.6 9.2.9M7.8 15.1c2.4-.7 5.1-.5 7.2.7" stroke="#0b0b0b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
-        <span id="playlist-name">Madame du AOTW</span><span class="pl-sub">on Spotify ↗</span>
-      </a>
-        <a id="picker-link" class="pill-btn picker-link" href="picker/" hidden>🎡 Band Picker</a>
-      </div>
-      <button type="button" class="vinyl-btn" id="add-open" aria-label="Add album" title="Add album">
-        <img src="vinyl.png" alt="" width="84" height="84">
-        <span class="vinyl-plus" aria-hidden="true">+</span>
-      </button>
-    </div>
-    <div class="charts" id="charts" hidden>
-      <div class="chart-head">
-        <h3 class="panel-title">Albums per band member</h3>
-        <div class="total">Total albums <b id="t-total">–</b><span class="hours" id="t-hours" hidden></span></div>
-      </div>
-      <div class="chart" id="chart" role="list"></div>
-      <p class="hint" id="member-hint">Click a bar to see that person’s stats and picks.</p>
-      <div class="mstats" id="mstats" hidden aria-live="polite"></div>
-      <div class="tooltip" id="tooltip" role="tooltip"></div>
-    </div>
-    <div class="charts" id="cats" hidden>
-      <div class="chart-head">
-        <div class="tabs" role="tablist" aria-label="Categories">
-          <button type="button" role="tab" id="cat-btn-decade" data-cat="decade" aria-controls="cat-decade" aria-selected="true">Decade</button>
-          <button type="button" role="tab" id="cat-btn-genre" data-cat="genre" aria-controls="cat-genre" aria-selected="false">Genre</button>
-          <button type="button" role="tab" id="cat-btn-length" data-cat="length" aria-controls="cat-length" aria-selected="false">Length</button>
-        </div>
-        <div class="total" id="cat-note"></div>
-      </div>
-      <div role="tabpanel" id="cat-decade" aria-labelledby="cat-btn-decade"><div class="cols" id="decades" role="list"></div></div>
-      <div role="tabpanel" id="cat-genre" aria-labelledby="cat-btn-genre" hidden><div class="chart" id="genres" role="list"></div></div>
-      <div role="tabpanel" id="cat-length" aria-labelledby="cat-btn-length" hidden><div class="cols" id="lengths" role="list"></div></div>
-      <p class="hint" id="cat-hint"></p>
-    </div>
-    <div class="table-tools">
-      <input id="search" type="search" placeholder="Search artist or album…" aria-label="Search">
-      <select id="member-filter" aria-label="Filter by band member"><option value="">All members</option></select>
-      <button type="button" class="pill" id="cat-pill" hidden title="Clear category filter"></button>
-      <select id="sort" aria-label="Sort albums">
-        <option value="#:-1">Newest first</option>
-        <option value="#:1">Oldest first</option>
-        <option value="Added:-1">Date added</option>
-        <option value="Artist:1">Artist A–Z</option>
-        <option value="Album Name:1">Album A–Z</option>
-        <option value="Year:-1">Newest release</option>
-        <option value="Year:1">Oldest release</option>
-      </select>
-    </div>
-    <div class="wall" id="wall"><p class="count">Loading…</p></div>
+  <div class="pick-wrap" id="pickWrap">
+    <a class="cover-link" id="coverLink" target="_blank" rel="noopener" title="Open in Apple Music">
+      <img class="cover" id="cover" alt="">
+    </a>
+    <div class="pick empty" id="pick">Tap SPIN to start</div>
+  </div>
+
+  <div class="row hidden" id="choiceRow">
+    <button class="yes" id="yesBtn">Yes</button>
+    <button class="star-btn" id="starBtn" aria-pressed="false">☆ Star for my pick</button>
+  </div>
+  <div class="hint hidden" id="spinHint">Not feeling it? Tap SPIN again.</div>
+  <a class="art-link hidden" id="artLink" target="_blank" rel="noopener">Open in Apple Music ↗</a>
+  <div><a class="aotw-link hidden" id="aotwLink" href="../">Make it the Album of the Week →</a></div>
+
+  <div class="status" id="status"></div>
+
+  <section class="starred hidden" id="starred" aria-labelledby="starredTitle">
+    <div class="starred-head" id="starredTitle">★ Starred for my pick <span class="sub" id="starredCount"></span></div>
+    <ul class="entries" id="starredList"></ul>
   </section>
-  <footer class="page-foot">
-    <button type="button" class="connect-link" id="connect-link" hidden title="Connect your GitHub token on this device">🔑 Connect</button>
-    <button type="button" class="install-btn" id="install-btn" hidden title="Add Album of the Week to your home screen / dock">⤓ Install app</button>
-  </footer>
-</main>
-<div class="player" id="player" hidden>
-  <iframe id="player-frame" src="about:blank" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
-  <button type="button" class="player-close" id="player-close" aria-label="Close player" title="Close player">✕</button>
+
+  <details>
+    <summary>Already picked (<span id="pickedCount">0</span>)</summary>
+    <ul id="pickedList"></ul>
+  </details>
+
+  <div class="footer">
+    <button class="ghost" id="addBtn">+ Add artist</button>
+    <button class="ghost" id="browseBtn">Browse list</button>
+    <button class="ghost" id="refreshBtn">Refresh</button>
+    <button class="ghost" id="resetBtn">Reset all picks</button>
+    <button class="ghost" id="settingsBtn">Settings</button>
+  </div>
+  <div class="hint" style="font-size:.7rem;opacity:.6">Version 2026-12-19 · part of Album of the Week</div>
+
+  <div class="panel hidden" id="addForm">
+    <strong>Add an artist</strong>
+    <label for="artistInput">Artist / Band</label>
+    <input id="artistInput" placeholder="e.g. Tool" autocomplete="off">
+    <label for="albumInput">Album (optional)</label>
+    <input id="albumInput" placeholder="Leave blank for the artist in general" autocomplete="off">
+    <div class="row">
+      <button class="primary" id="saveAdd">Add to list</button>
+      <button class="ghost" id="cancelAdd">Cancel</button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="browse">
+    <div class="panel-head">
+      <strong>Full list <span class="sub" id="browseCount" style="font-weight:400"></span></strong>
+      <button class="ghost" id="closeBrowse">Close</button>
+    </div>
+    <input id="searchInput" placeholder="Search artists or albums…" autocomplete="off" style="margin-top:12px">
+    <ul class="entries" id="entries"></ul>
+  </div>
+
+  <div class="panel hidden" id="setup">
+    <strong>GitHub token</strong>
+    <div class="sub">Band Picker uses the same token as Album of the Week, so a new token saved here works on both.</div>
+    <input id="repoInput" type="hidden">
+    <label for="tokenInput">GitHub token</label>
+    <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off">
+    <label for="tokenExpInput">Token expires on (for the reminder)</label>
+    <input id="tokenExpInput" type="date">
+    <div class="row">
+      <button class="primary" id="saveSetup">Save</button>
+      <button class="ghost" id="forgetSetup">Forget token on this device</button>
+    </div>
+  </div>
+  </div>
 </div>
-<div class="backdrop" id="backdrop" aria-hidden="true"></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<dialog id="install-dialog" class="install-dialog" aria-labelledby="install-title">
-  <div class="dialog-head">
-    <h2 id="install-title">Install Album of the Week</h2>
-    <button type="button" class="close" id="install-close" aria-label="Close">✕</button>
-  </div>
-  <div class="install-app">
-    <img src="apple-touch-icon.png" alt="" width="60" height="60">
-    <div><b>AOTW</b><span>Opens full screen from your home screen, like a regular app.</span></div>
-  </div>
-  <ol class="install-steps" id="install-steps"></ol>
-  <p class="install-note" id="install-note"></p>
-  <button type="button" class="install-copy" id="install-copy" hidden>Copy page link</button>
-</dialog>
-
-<dialog id="add-dialog" aria-labelledby="add-title">
-  <div class="dialog-head">
-    <h2 id="add-title">Add an album</h2>
-    <button type="button" class="close" id="add-close" aria-label="Close">✕</button>
-  </div>
-  <form id="add-form">
-      <div><label for="f-artist">Artist</label><input id="f-artist" required autocomplete="off"></div>
-      <div><label for="f-album">Album Name</label><input id="f-album" required autocomplete="off"></div>
-      <div><label for="f-member">Band Member</label><input id="f-member" list="members" required autocomplete="off" placeholder="Pick or type a name"><datalist id="members"></datalist></div>
-      <div class="span2"><label for="f-spotify">Spotify or Bandcamp Link <span class="opt">(optional — in Spotify: Share → Copy album link)</span></label><input id="f-spotify" type="url" autocomplete="off" placeholder="https://open.spotify.com/album/… or https://artist.bandcamp.com/album/…"></div>
-      <div><label for="f-year">Release Year <span class="opt">(auto from Spotify)</span></label><input id="f-year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="e.g. 1972"></div>
-      <div><label for="f-added">Date Added</label><input id="f-added" type="date"></div>
-      <div><label for="f-genre">Genre <span class="opt">(auto from Spotify)</span></label><input id="f-genre" autocomplete="off" placeholder="e.g. indie rock; emo"></div>
-      <div class="form-actions">
-        <button type="submit">Add</button>
-        <button type="button" class="cancel-btn" id="add-cancel">Cancel</button>
-      </div>
-    </form>
-    <p class="form-note" id="form-note"></p>
-    <details id="connect" class="connect">
-      <summary id="connect-summary">Connect GitHub to add albums with one click</summary>
-      <div class="connect-body">
-        <p>Paste a GitHub token that can edit this repo. It's kept only in this browser, never in the repo. <a href="#" id="token-help-toggle">How do I get one?</a></p>
-        <ol id="token-help" hidden>
-          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>.</li>
-          <li>Name it (e.g. “Album of the Week”) and pick an expiration.</li>
-          <li><b>Repository access:</b> Only select repositories → choose this repo.</li>
-          <li><b>Permissions → Repository permissions → Contents:</b> Read and write.</li>
-          <li>Click <b>Generate token</b>, copy it, and paste it below.</li>
-        </ol>
-        <div class="token-row">
-          <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" aria-label="GitHub token">
-          <button type="button" id="token-save">Save</button>
-          <button type="button" id="token-forget" class="secondary">Disconnect</button>
-        </div>
-      </div>
-    </details>
-</dialog>
 
 <script>
-// If you rename the repo or use a custom domain, set this to "owner/repo".
-// Otherwise it's worked out from the GitHub Pages address automatically.
-const REPO_OVERRIDE = "";
-
-// Spotify player: clicking an album cover plays it in a player docked at the bottom.
-// Don't like it? Change true to false and the player (and the ▶ on covers) goes away.
-// ---- Look-and-feel switches. Change any true to false to turn that feature off. ----
-// Add ?classic to the page address to preview the page with all of these turned off.
-const CLASSIC = new URLSearchParams(location.search).has("classic");
-const UI = {
-  hero:       true,   // big "This week" spot for the newest pick, with a spinning record
-  sleeve:     true,   // record slides out of a cover when you hover it (or while it's playing)
-  tint:       true,   // each album's caption takes a dark/light tint of its own cover
-  shuffle:    true,   // covers glide to their new spots when you filter or sort
-  skeleton:   true,   // shimmering placeholders while covers load
-  liner:      true,   // ⓘ on each cover flips it over to its liner notes
-  wiki:       true,   // short artist summary + Wikipedia button in the "This week" spot
-};
-if (CLASSIC) Object.keys(UI).forEach(k => UI[k] = false);
-Object.entries(UI).forEach(([k, on]) => document.documentElement.classList.toggle("ui-" + k, on));
-const SHOW_PLAYER = true;
-
-// Page backdrop: a blurred copy of the newest pick's cover behind everything.
-// Don't like it? Change true to false.
-const SHOW_BACKDROP = true;
-
-// Browser tab icon: the current album of the week's cover (the vinyl shows until it loads).
-// Prefer the vinyl all the time? Change true to false.
-const COVER_FAVICON = true;
-
-// Page colors: bars, buttons and highlights take their color from the current cover.
-// Prefer the standard blue? Change true to false.
-const COVER_COLORS = true;
-// People who've left the band: their picks stay, but they're not offered when adding an album
-// and they're greyed out in the chart.
-const FORMER_MEMBERS = ["Justin", "Nick"];
-const isFormer = name => FORMER_MEMBERS.some(f => f.toLowerCase() === String(name).trim().toLowerCase());
-
-function detectRepo() {
-  if (REPO_OVERRIDE) return REPO_OVERRIDE;
-  const host = location.hostname;
-  if (host.endsWith(".github.io")) {
-    const owner = host.replace(".github.io", "");
-    const repo = location.pathname.split("/").filter(Boolean)[0] || host;
-    return owner + "/" + repo;
-  }
-  return "";
-}
-const REPO = detectRepo();
-
-// Small CSV parser that handles quoted fields with commas and "" escapes.
-function parseCSV(text) {
-  const rows = []; let row = [], field = "", q = false;
-  text = text.replace(/^﻿/, "");
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
-      else field += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") { row.push(field); field = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field); rows.push(row); row = []; field = "";
-    } else field += c;
-  }
-  if (field !== "" || row.length) { row.push(field); rows.push(row); }
-  const head = rows.shift().map(h => h.trim());
-  return rows.filter(r => r.some(v => v.trim() !== ""))
-    .map((r, i) => {
-      const o = { "#": i + 1 };
-      // If a column name appears twice, keep the first non-empty value.
-      head.forEach((h, j) => { const v = (r[j] || "").trim(); if (!(h in o) || (!o[h] && v)) o[h] = v; });
-      return o;
-    });
-}
-// Column names from the first line, without duplicates, always including the four core columns.
-function csvHeader(text) {
-  const raw = text.replace(/^\uFEFF/, "").split(/\r?\n/)[0].split(",").map(c => c.trim()).filter(Boolean);
-  const cols = [...new Set(raw)];
-  for (const c of ["Artist", "Album Name", "Band Member", "Spotify", "Cover", "Year", "Runtime", "Added", "Genre", "Artist Link"]) if (!cols.includes(c)) cols.push(c);
-  return cols;
-}
-
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let albums = [], sortKey = "#", sortDir = -1; // newest first
-let catFilter = null;       // e.g. { kind: "genre", value: "emo", label: "Emo" } while a category bar is selected
-let activeCat = "decade";   // which Categories tab is showing
-try {
-  const sv = localStorage.getItem("aotw-sort"); if (sv) { const [k, d] = sv.split(":"); sortKey = k; sortDir = +d || -1; }
-  const c = localStorage.getItem("aotw-cat"); if (["decade", "genre", "length"].includes(c)) activeCat = c;
-} catch {}
-
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-function fmtDate(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-  return m ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : "";
-}
-function todayISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-const yearOf = a => /^\d{4}$/.test(a.Year || "") ? +a.Year : null;
-const decadeOf = a => { const y = yearOf(a); return y ? String(Math.floor(y / 10) * 10) : ""; };
-function metaLine(a) {
-  const bits = [];
-  if (yearOf(a)) bits.push(a.Year);
-  if (/^\d+$/.test(a.Runtime || "")) bits.push(`${a.Runtime} min`);
-  return bits.join(" · ");
-}
+// Lives in the Album of the Week repo, in the picker/ folder.
+const REPO = 'frulming/aotw';
+const DIR = 'picker/';
+const AOTW_TOKEN = 'aotw-github-token';   // shared with the Album of the Week page
+const PICKS_FILE = 'picked.json';
+const BANDS_FILE = 'bands.csv';
+const REMIND_DAYS = 14;
 const $ = id => document.getElementById(id);
 
-function counts() {
-  const m = new Map();
-  albums.forEach(a => m.set(a["Band Member"], (m.get(a["Band Member"]) || 0) + 1));
-  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+let allBands = [];      // [{band, album, key}] from bands.csv
+let bandsSha = null;    // GitHub needs this to update bands.csv
+let picked = [];        // shared list of picked keys, from picked.json
+let pickedSha = null;   // GitHub needs this to update picked.json
+let current = null;     // the entry currently shown after a spin
+let busy = false;
+
+// ---------- settings (stored only in this browser) ----------
+function getSetting(k) { try { return localStorage.getItem('bandPicker.' + k) || ''; } catch { return ''; } }
+function setSetting(k, v) { try { v ? localStorage.setItem('bandPicker.' + k, v) : localStorage.removeItem('bandPicker.' + k); } catch {} }
+
+function guessRepo() {
+  // On GitHub Pages the URL looks like https://owner.github.io/repo/
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  const repo = location.pathname.split('/').filter(Boolean)[0];
+  return m && repo ? `${m[1]}/${repo}` : '';
+}
+function repo() { return REPO; }
+function token() { try { return localStorage.getItem(AOTW_TOKEN) || getSetting('token'); } catch { return ''; } }
+function setToken(v) { try { v ? localStorage.setItem(AOTW_TOKEN, v) : localStorage.removeItem(AOTW_TOKEN); } catch {} setSetting('token', ''); }
+
+// ---------- GitHub API ----------
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+function b64decode(b64) {
+  const bin = atob(b64.replace(/\n/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function apiHeaders() {
+  const h = { 'Accept': 'application/vnd.github+json' };
+  if (token()) h['Authorization'] = 'Bearer ' + token();
+  return h;
+}
+const REFUSED = 'GitHub refused the token. It may have expired. Check it in Settings.';
+
+async function gh(path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${repo()}/contents/${DIR}${path}`,
+                        { cache: 'no-store', ...opts, headers: apiHeaders() });
+  if (token()) noteExpiry(r);
+  return r;
 }
 
-// ---- Colors from the cover -------------------------------------------------
-// Pick the cover's strongest color, then adjust its lightness for dark/light mode so
-// bars stay visible (3:1 against the panel) and white button text stays readable (4.5:1).
-let coverHSL = null;
-const lum = ([r, g, b]) => { const f = c => (c /= 255) <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-function hsl2rgb(h, s, l) {
-  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
-  return [0, 8, 4].map(n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))));
-}
-function rgb2hsl([r, g, b]) {
-  r /= 255; g /= 255; b /= 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
-  if (!d) return [0, 0, l];
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [(h * 60 + 360) % 360, s, l];
-}
-const hex = rgb => "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
-// Move lightness step by step until the color has enough contrast against `against`.
-function fit(h, s, l, against, ratio, dir) {
-  for (let i = 0; i < 60; i++) {
-    const rgb = hsl2rgb(h, s, l);
-    if (contrast(rgb, against) >= ratio) return rgb;
-    l = Math.min(.95, Math.max(.05, l + dir * .01));
-  }
-  return hsl2rgb(h, s, l);
-}
-function dominantColor(img) {
-  const c = document.createElement("canvas"); c.width = c.height = 48;
-  const x = c.getContext("2d", { willReadFrequently: true });
-  x.drawImage(img, 0, 0, 48, 48);
-  const px = x.getImageData(0, 0, 48, 48).data;     // throws if the image isn't readable
-  const bins = Array.from({ length: 24 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
-  for (let i = 0; i < px.length; i += 4) {
-    const rgb = [px[i], px[i + 1], px[i + 2]], [h, s, l] = rgb2hsl(rgb);
-    if (s < .28 || l < .14 || l > .9) continue;      // skip greys, near-black and near-white
-    const w = s * (1 - Math.abs(l - .5));
-    const bin = bins[Math.floor(h / 15) % 24];
-    bin.w += w; bin.r += rgb[0] * w; bin.g += rgb[1] * w; bin.b += rgb[2] * w;
-  }
-  const best = bins.reduce((a, b) => (b.w > a.w ? b : a));
-  if (best.w < 20) return null;                      // cover is basically black & white
-  return rgb2hsl([best.r / best.w, best.g / best.w, best.b / best.w]);
-}
-function applyCoverColors() {
-  const root = document.documentElement.style;
-  const names = ["--bar", "--bar-hover", "--accent", "--btn"];
-  if (!coverHSL) { names.forEach(n => root.removeProperty(n)); return; }
-  const [h, s0] = coverHSL, s = Math.min(.85, Math.max(.5, s0));
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  const surface = dark ? [25, 25, 25] : [255, 255, 255], white = [255, 255, 255];
-  const bar = dark ? fit(h, s, .5, surface, 3, +1) : fit(h, s, .5, surface, 3, -1);
-  const [, , bl] = rgb2hsl(bar);
-  const barHover = hsl2rgb(h, s, Math.min(.9, Math.max(.1, bl + (dark ? .1 : -.08))));
-  const accent = dark ? fit(h, s, .6, surface, 4.5, +1) : fit(h, s, .45, surface, 4.5, -1);
-  const btn = fit(h, s, .45, white, 4.5, -1);        // white text on buttons
-  [[names[0], bar], [names[1], barHover], [names[2], accent], [names[3], btn]].forEach(([n, c]) => root.setProperty(n, hex(c)));
-}
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyCoverColors);
-
-let faviconFor = "";
-function setCoverFavicon(coverUrl) {
-  if ((!COVER_FAVICON && !COVER_COLORS) || !coverUrl || faviconFor === coverUrl) return;
-  faviconFor = coverUrl;
-  // Spotify offers a 64px version of every cover, which is ideal for a tab icon.
-  const src = coverUrl.replace(/\/ab67616d00001e02/, "/ab67616d00004851");
-  const link = $("favicon");
-  // The ".ico" fallback would otherwise win in some browsers, so point every icon link at the cover.
-  const point = href => document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = href; l.removeAttribute("sizes"); });
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    if (COVER_COLORS) {
-      try { coverHSL = dominantColor(img); } catch { coverHSL = null; }   // unreadable → keep the blue
-      applyCoverColors();
-    }
-    if (!COVER_FAVICON) return;
-    try {
-      const c = document.createElement("canvas"); c.width = c.height = 64;
-      const x = c.getContext("2d");
-      x.beginPath(); x.roundRect(0, 0, 64, 64, 12); x.clip();
-      x.drawImage(img, 0, 0, 64, 64);
-      point(c.toDataURL("image/png"));                 // rounded corners
-    } catch { point(src); }                            // image can't be drawn → use it as-is
-  };
-  img.onerror = () => {                                // no CORS → load without it and use as-is (no colors)
-    if (COVER_FAVICON && img.crossOrigin) { const plain = new Image(); plain.onload = () => point(src); plain.src = src; }
-  };
-  img.src = src;
+// GitHub may report when the token expires; if it does, remember it for the reminder.
+function noteExpiry(r) {
+  const h = r.headers && r.headers.get('github-authentication-token-expiration');
+  if (!h) return;
+  let d = new Date(h.replace(' UTC', 'Z').replace(/^(\d{4}-\d\d-\d\d) /, '$1T'));
+  if (isNaN(d)) d = new Date(h);
+  if (isNaN(d)) return;
+  setSetting('tokenExpires', d.toISOString().slice(0, 10));
+  checkToken();
 }
 
-function renderBackdrop() {
-  const newest = albums.length ? albums.reduce((a, b) => (b["#"] > a["#"] ? b : a)) : null;
-  if (newest) {
-    $("now-pick").innerHTML = `Latest pick: <a href="${esc(spotifyUrl(newest))}" target="_blank" rel="noopener" title="Open the album">${esc(newest["Album Name"])}</a>` +
-      ` by ${esc(newest.Artist)} · chosen by <button type="button" class="who" data-member="${esc(newest["Band Member"])}" title="Show ${esc(newest["Band Member"])}’s picks">${esc(newest["Band Member"])}</button>`;
-    $("now-pick").hidden = false;
-  }
-  renderHero(newest);
-  const ok = a => /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim());
-  const pick = [...albums].sort((a, b) => b["#"] - a["#"]).find(ok);
-  if (pick) setCoverFavicon(pick.Cover.trim());
-  if (!SHOW_BACKDROP) return;
-  const bd = $("backdrop");
-  if (!pick) { bd.classList.remove("on"); document.body.classList.remove("has-backdrop"); return; }
-  const small = pick.Cover.trim();
-  // Use a bigger version of the cover for the backdrop when one exists (Spotify 640px, Bandcamp 1200px).
-  const big = small.replace(/\/ab67616d00001e02/, "/ab67616d0000b273").replace(/_(5|16)\.jpg$/, "_10.jpg");
-  if (bd.dataset.url === small) return;
-  let url = big;
-  const img = new Image();
-  img.onerror = () => { if (url !== small) { url = small; img.src = small; } };
-  img.onload = () => {
-    bd.style.setProperty("--cover-url", `url("${url.replace(/"/g, "%22")}")`);
-    bd.dataset.url = small;
-    bd.classList.add("on");
-    document.body.classList.add("has-backdrop");
-  };
-  img.src = url;
+async function loadPicks() {
+  if (!repo()) throw new Error('Set your repository in Settings.');
+  const r = await gh(`${PICKS_FILE}?t=${Date.now()}`);
+  if (r.status === 404) { picked = []; pickedSha = null; return; }   // not created yet
+  if (r.status === 401) throw new Error(REFUSED);
+  if (!r.ok) throw new Error(`Couldn't read picks from GitHub (${r.status}).`);
+  const data = await r.json();
+  pickedSha = data.sha;
+  try { picked = JSON.parse(b64decode(data.content)); } catch { picked = []; }
+  if (!Array.isArray(picked)) picked = [];
 }
 
-function renderTiles(c) {
-  renderBackdrop();
-  $("t-total").textContent = albums.length;
-  const mins = albums.reduce((t, a) => t + (/^\d+$/.test(a.Runtime || "") ? +a.Runtime : 0), 0);
-  $("t-hours").hidden = !mins;
-  if (mins) $("t-hours").innerHTML = ` · <b>${Math.round(mins / 60)}</b> hrs of music`;
-  renderCategories();
-}
-
-// ---- Categories: decade, genre, length ----------------------------------------
-const LENGTHS = [["Under 35 min", 0, 35], ["35–45 min", 35, 45], ["45–55 min", 45, 55], ["55–70 min", 55, 70], ["70+ min", 70, Infinity]];
-const genresOf = a => (a.Genre || "").split(";").map(g => g.trim().toLowerCase()).filter(Boolean);
-const lengthOf = a => { if (!/^\d+$/.test(a.Runtime || "")) return ""; const m = +a.Runtime; return String(LENGTHS.findIndex(([, lo, hi]) => m >= lo && m < hi)); };
-const titleCase = g => g.replace(/\b\w/g, c => c.toUpperCase());
-function matchesCat(a) {
-  if (!catFilter) return true;
-  if (catFilter.kind === "decade") return decadeOf(a) === catFilter.value;
-  if (catFilter.kind === "genre") return genresOf(a).includes(catFilter.value);
-  if (catFilter.kind === "length") return lengthOf(a) === catFilter.value;
+async function savePicks(newList, message) {
+  const body = { message, content: b64encode(JSON.stringify(newList, null, 2) + '\n') };
+  if (pickedSha) body.sha = pickedSha;
+  const r = await gh(PICKS_FILE, { method: 'PUT', body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) return false;   // another device saved first
+  if (r.status === 401 || r.status === 403) throw new Error(REFUSED);
+  if (!r.ok) throw new Error(`Couldn't save to GitHub (${r.status}).`);
+  pickedSha = (await r.json()).content.sha;
+  picked = newList;
   return true;
 }
-const catCls = (kind, v) => catFilter && catFilter.kind === kind ? (catFilter.value === v ? " active" : " dim") : "";
-function colButtons(items, kind) {             // items: [value, count, shortLabel, longLabel]
-  const max = Math.max(1, ...items.map(x => x[1])), known = items.reduce((t, x) => t + x[1], 0) || 1;
-  return items.map(([v, n, short, long]) => {
-    const label = `${long}: ${n} album${n === 1 ? "" : "s"} (${Math.round(n / known * 100)}%)`;
-    return `<button type="button" class="col${catCls(kind, v)}" role="listitem" data-kind="${kind}" data-v="${esc(v)}" data-label="${esc(long)}" ${n ? "" : "disabled"} title="${esc(label)}" aria-label="${esc(label)}">
-      <span class="col-val">${n || ""}</span>
-      <span class="col-bar" style="height:${n ? Math.max(4, n / max * 100) : 0}%"></span>
-      <span class="col-name">${esc(short)}</span></button>`;
-  }).join("");
-}
-const emptyMsg = what => `<p class="cat-empty">${what} fill in from Spotify on the next successful <b>Fill album covers</b> run. You can also add them yourself with ✏️.</p>`;
-let catNotes = {};
-function renderCategories() {
-  // Decade
-  const dm = new Map(); albums.forEach(a => { const d = decadeOf(a); if (d) dm.set(d, (dm.get(d) || 0) + 1); });
-  if (dm.size) {
-    const ds = [...dm.keys()].map(Number), lo = Math.min(...ds), hi = Math.max(...ds), items = [];
-    for (let d = lo; d <= hi; d += 10) items.push([String(d), dm.get(String(d)) || 0, "’" + String(d).slice(2) + "s", `${d}s`]);
-    $("decades").innerHTML = colButtons(items, "decade");
-    catNotes.decade = `Most picks from the ${items.reduce((a, b) => b[1] > a[1] ? b : a)[3]}`;
-  } else { $("decades").innerHTML = emptyMsg("Release years"); catNotes.decade = ""; }
-  // Genre (top 12 genre tags; an album can have up to 3)
-  const gm = new Map(); albums.forEach(a => genresOf(a).forEach(g => gm.set(g, (gm.get(g) || 0) + 1)));
-  if (gm.size) {
-    const top = [...gm.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12), max = top[0][1];
-    $("genres").innerHTML = top.map(([g, n]) => `<button type="button" class="bar-row${catCls("genre", g)}" role="listitem" data-kind="genre" data-v="${esc(g)}" data-label="${esc(titleCase(g))}" title="${esc(titleCase(g))}: ${n} album${n === 1 ? "" : "s"}">
-        <span class="name">${esc(g)}</span>
-        <span class="bar-track"><span class="bar" style="width:calc((100% - 48px) * ${n / max})"></span><span class="bar-val">${n}</span></span></button>`).join("");
-    catNotes.genre = `Top genre: ${titleCase(top[0][0])}`;
-  } else { $("genres").innerHTML = emptyMsg("Genres"); catNotes.genre = ""; }
-  // Length
-  const lm = new Map(); albums.forEach(a => { const l = lengthOf(a); if (l !== "") lm.set(l, (lm.get(l) || 0) + 1); });
-  if (lm.size) {
-    $("lengths").innerHTML = colButtons(LENGTHS.map(([lab], i) => [String(i), lm.get(String(i)) || 0, lab.replace(" min", ""), lab]), "length");
-    const mins = albums.filter(a => /^\d+$/.test(a.Runtime || "")).map(a => +a.Runtime);
-    catNotes.length = `Average album: ${Math.round(mins.reduce((t, m) => t + m, 0) / mins.length)} min`;
-  } else { $("lengths").innerHTML = emptyMsg("Runtimes"); catNotes.length = ""; }
-  showCat(activeCat);
+
+function needToken() {
+  if (!token()) { openSetup(); throw new Error('Connect this device to GitHub first.'); }
 }
 
-function showCat(t, remember = false) {
-  if (remember) { activeCat = t; try { localStorage.setItem("aotw-cat", t); } catch {} }
-  document.querySelectorAll('#cats [role=tab]').forEach(b => {
-    const on = b.dataset.cat === t;
-    b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
-  });
-  ["decade", "genre", "length"].forEach(k => $("cat-" + k).hidden = k !== t);
-  $("cat-note").textContent = catNotes[t] || "";
-  $("cat-hint").textContent = catNotes[t] ? "Click a bar to filter the albums." : "";
-}
-
-function renderMemberStats() {
-  const who = $("member-filter").value, box = $("mstats");
-  $("member-hint").hidden = !!who;
-  // No one selected: the same breakdown for the whole list (without "Picks", which would just be the total).
-  const mine = who ? albums.filter(a => a["Band Member"] === who) : albums;
-  if (!mine.length) { box.hidden = true; box.innerHTML = ""; return; }
-  const share = Math.round(mine.length / albums.length * 100);
-  const withRun = mine.filter(a => /^\d+$/.test(a.Runtime || ""));
-  const withYear = mine.filter(a => yearOf(a));
-  const mins = withRun.reduce((t, a) => t + +a.Runtime, 0);
-  const longest = withRun.reduce((m, a) => (!m || +a.Runtime > +m.Runtime ? a : m), null);
-  const oldest = withYear.reduce((m, a) => (!m || yearOf(a) < yearOf(m) ? a : m), null);
-  const newest = withYear.reduce((m, a) => (!m || yearOf(a) > yearOf(m) ? a : m), null);
-  const picks = who ? "picks" : "albums";
-  const avgYear = withYear.length ? Math.round(withYear.reduce((t, a) => t + yearOf(a), 0) / withYear.length) : null;
-  const dec = new Map(); withYear.forEach(a => dec.set(decadeOf(a), (dec.get(decadeOf(a)) || 0) + 1));
-  const fav = [...dec.entries()].sort((a, b) => b[1] - a[1])[0];
-  const t = (k, v, d = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d" title="${esc(d)}">${esc(d)}</div>` : ""}</div>`;
-  const dash = "—";
-  box.innerHTML = `
-    <div class="mstats-head">
-      <h3>${who ? esc(who) : "Everyone"}</h3>
-      ${who ? `<button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>` : ""}
-    </div>
-    <div class="mstats-grid">
-      ${who ? t("Picks", `${mine.length}<small>${share}% of all</small>`) : ""}
-      ${!who ? "" : t("Hours of music", withRun.length ? `${(mins / 60).toFixed(mins < 600 ? 1 : 0)}` : dash, withRun.length ? `avg ${Math.round(mins / withRun.length)} min per album` : "")}
-      ${t("Favorite decade", fav ? `${fav[0]}s` : dash, fav ? `${fav[1]} of ${withYear.length} ${picks}` : "")}
-      ${t("Average release year", avgYear ?? dash)}
-      ${t(who ? "Longest pick" : "Longest album", longest ? `${longest.Runtime}<small>min</small>` : dash, longest ? `${longest["Album Name"]} — ${longest.Artist}` : "")}
-      ${t("Oldest album", oldest ? oldest.Year : dash, oldest ? `${oldest["Album Name"]} — ${oldest.Artist}` : "")}
-      ${who ? "" : t("Newest album", newest ? newest.Year : dash, newest ? `${newest["Album Name"]} — ${newest.Artist}` : "")}
-    </div>
-    ${withYear.length < mine.length ? `<p class="mstats-note">Release years and runtimes fill in from Spotify; ${mine.length - withYear.length} of ${who ? esc(who) + "’s picks" : "the albums"} don’t have them yet.</p>` : ""}`;
-  box.hidden = false;
-  if (who) $("mstats-close").addEventListener("click", () => { $("member-filter").value = ""; renderAll(false); });
-}
-
-function renderChart(c) {
-  const max = Math.max(1, ...c.map(x => x[1]));
-  const active = $("member-filter").value;
-  $("chart").innerHTML = c.map(([name, n]) => {
-    let cls = active ? (active === name ? " active" : " dim") : "";
-    if (isFormer(name)) cls += " former";
-    return `<div class="bar-row${cls}" role="listitem" tabindex="0" data-name="${esc(name)}" data-n="${n}"
-              aria-label="${esc(name)}: ${n} albums">
-        <div class="name">${esc(name)}</div>
-        <div class="bar-track"><div class="bar" style="width:calc((100% - 48px) * ${n / max})"></div><span class="bar-val">${n}</span></div>
-      </div>`;
-  }).join("");
-  const tip = $("tooltip");
-  $("chart").querySelectorAll(".bar-row").forEach(el => {
-    const show = e => {
-      const n = +el.dataset.n, pct = Math.round(n / albums.length * 100);
-      tip.innerHTML = `<b>${esc(el.dataset.name)}</b> · ${n} album${n === 1 ? "" : "s"} · ${pct}% of all picks`;
-      const card = el.closest(".card").getBoundingClientRect(), r = el.getBoundingClientRect();
-      tip.style.left = Math.min(card.width - tip.offsetWidth - 10, (e && e.clientX ? e.clientX - card.left + 12 : 110)) + "px";
-      tip.style.top = (r.top - card.top - 34) + "px";
-      tip.style.opacity = 1;
-    };
-    el.addEventListener("mousemove", show);
-    el.addEventListener("focus", () => show());
-    el.addEventListener("mouseleave", () => tip.style.opacity = 0);
-    el.addEventListener("blur", () => tip.style.opacity = 0);
-    const toggle = () => {
-      $("member-filter").value = $("member-filter").value === el.dataset.name ? "" : el.dataset.name;
-      renderAll(false);
-    };
-    el.addEventListener("click", toggle);
-    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
-  });
-}
-
-// Exact Spotify link if one was saved, otherwise a Spotify search for "Artist Album".
-const BANDCAMP_RE = /^https:\/\/[a-z0-9-]+\.bandcamp\.com\/(album|track)\//i;
-function spotifyUrl(a) {
-  const link = (a.Spotify || "").trim();
-  if (/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link) || BANDCAMP_RE.test(link)) return link;
-  return "https://open.spotify.com/search/" + encodeURIComponent(`${a.Artist} ${a["Album Name"]}`);
-}
-// The album's Spotify ID, if it has an exact album link (needed for the player).
-function embedId(a) {
-  if (!SHOW_PLAYER) return "";
-  const m = (a.Spotify || "").match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?album\/([A-Za-z0-9]+)/);
-  return m ? m[1] : "";
-}
-let nowPlaying = "";
-function playAlbum(id, title) {
-  nowPlaying = id;
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  $("player-frame").src = `https://open.spotify.com/embed/album/${encodeURIComponent(id)}?utm_source=generator${dark ? "&theme=0" : ""}`;
-  $("player-frame").title = `Spotify player: ${title}`;
-  $("player").hidden = false;
-  document.body.classList.add("playing");
-  document.querySelectorAll("button.play.now").forEach(b => b.classList.remove("now"));
-  document.querySelectorAll(`button.play[data-id="${CSS.escape(id)}"]`).forEach(b => b.classList.add("now"));
-  document.querySelectorAll(".tile.playing").forEach(t => t.classList.remove("playing"));
-  document.querySelectorAll(`#wall button.play[data-id="${CSS.escape(id)}"]`).forEach(b => b.closest(".tile")?.classList.add("playing"));
-}
-function closePlayer() {
-  nowPlaying = "";
-  $("player").hidden = true;
-  $("player-frame").src = "about:blank";   // stops playback
-  document.body.classList.remove("playing");
-  document.querySelectorAll("button.play.now").forEach(b => b.classList.remove("now"));
-  document.querySelectorAll(".tile.playing").forEach(t => t.classList.remove("playing"));
-}
-
-// Small source icons shown after the album title (only for albums with an exact link).
-const SOURCE_ICONS = {
-  spotify: `<span class="src" title="On Spotify" aria-label="On Spotify" role="img"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">` +
-    `<circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.2 9.2c3.8-1.15 8.4-.8 11.6 1.15M6.9 12.4c3.1-.95 6.9-.65 9.6.95M7.6 15.4c2.5-.75 5.4-.55 7.6.75" ` +
-    `stroke="#000" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></span>`,
-  bandcamp: `<span class="src" title="On Bandcamp" aria-label="On Bandcamp" role="img"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">` +
-    `<rect width="24" height="24" rx="5" fill="#1DA0C3"/><path d="M3.5 17 L9 7 H20.5 L15 17 Z" fill="#fff"/></svg></span>`,
-};
-
-function albumLink(a) {
-  const exact = /^https:\/\//.test((a.Spotify || "").trim());
-  const href = esc(spotifyUrl(a));
-  const tip = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Open on Bandcamp" : exact ? "Open in Spotify" : "Search Spotify";
-  const cover = coverHTML(a, 100);
-  const id = embedId(a);
-  const left = id
-    ? `<button type="button" class="play${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${cover}<span class="play-icon" aria-hidden="true">▶</span></button>`
-    : `<a href="${href}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${cover}</a>`;
-  const link = (a.Spotify || "").trim();
-  const src = BANDCAMP_RE.test(link) ? SOURCE_ICONS.bandcamp
-    : /^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(link) ? SOURCE_ICONS.spotify : "";
-  const meta = metaLine(a), added = fmtDate(a.Added);
-  return `<div class="album-cell">${left}<div class="album-text">` +
-    `<div class="title-row"><a class="album" href="${href}" target="_blank" rel="noopener" title="${tip}">${esc(a["Album Name"])}</a>${src}</div>` +
-    `<div class="m-only m-artist">${esc(a.Artist)}</div>` +
-    (meta ? `<div class="meta">${meta}</div>` : "") +
-    `<div class="m-only m-picked">Picked by ${esc(a["Band Member"])}${added ? ` · ${added}` : ""}</div>` +
-    `</div></div>`;
-}
-
-// Artist page: saved Spotify artist link → Bandcamp artist page → Spotify artist search.
-function artistUrl(a) {
-  const saved = (a["Artist Link"] || "").trim();
-  if (/^https:\/\/open\.spotify\.com\/(intl-[a-z]+\/)?artist\/[A-Za-z0-9]+/.test(saved)) return saved;
-  const link = (a.Spotify || "").trim();
-  if (BANDCAMP_RE.test(link)) return new URL(link).origin + "/";
-  return "https://open.spotify.com/search/" + encodeURIComponent(a.Artist) + "/artists";
-}
-
-function coverHTML(a, size) {
-  return /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i.test((a.Cover || "").trim())
-    ? `<img class="cover" src="${esc(a.Cover.trim())}" alt="" loading="lazy" width="${size}" height="${size}">`
-    : `<span class="cover none" aria-hidden="true">♪</span>`;
-}
-
-function renderWall(list) {
-  const before = flipFirst();
-  $("wall").innerHTML = list.length ? list.map(a => {
-    const id = embedId(a), href = esc(spotifyUrl(a)), meta = metaLine(a);
-    const art = id
-      ? `<button type="button" class="play tile-art${id === nowPlaying ? " now" : ""}" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}" aria-label="Play ${esc(a["Album Name"])}" title="Play here">${coverHTML(a, 300)}<span class="play-icon" aria-hidden="true">▶</span></button>`
-      : `<a class="tile-art" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(a["Album Name"])}">${coverHTML(a, 300)}</a>`;
-    const face = UI.liner ? linerFlip(a, art, id, href) : art;
-    const artWrap = UI.sleeve ? `<div class="tile-sleeve"><span class="disc" aria-hidden="true"></span>${face}</div>` : face;
-    const cover = hasCover(a) ? a.Cover.trim() : "";
-    const tint = UI.tint && cover ? tintStyle(TINTS[cover]) : "";
-    const tools = canEdit() ? `<div class="tile-tools">
-        <button type="button" class="tile-edit" data-n="${a["#"]}" aria-label="Edit or delete ${esc(a["Album Name"])}" aria-haspopup="true" aria-expanded="false" title="Edit / delete">✏️</button>
-        <div class="tile-menu" role="menu" hidden>
-          <button type="button" role="menuitem" class="menu-edit" data-n="${a["#"]}">✏️ Edit</button>
-          <button type="button" role="menuitem" class="menu-del" data-n="${a["#"]}">🗑 Delete</button>
-        </div></div>` : "";
-    return `<figure class="tile${id && id === nowPlaying ? " playing" : ""}" data-n="${a["#"]}"${cover ? ` data-cover="${esc(cover)}"` : ""}${tint ? ` style="${tint}"` : ""}>${artWrap}${tools}<figcaption>
-        <a class="tile-title" href="${href}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
-        <a class="tile-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener" title="${BANDCAMP_RE.test(a.Spotify || "") ? "Artist on Bandcamp" : "Artist on Spotify"}">${esc(a.Artist)}</a>
-        ${UI.liner ? "" /* member, year and length are on the back of the cover */ : `<span class="tile-meta"><button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks and stats">${esc(a["Band Member"])}</button>${meta ? " · " + meta : ""}</span>`}
-      </figcaption></figure>`;
-  }).join("") : `<p class="count">No albums match.</p>`;
-  markLoaded($("wall"), ".tile-art");
-  if (UI.tint) paintTints();
-  flipPlay(before);
-}
-
-// ---------- look-and-feel helpers ----------
-const COVER_RE = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|bcbits\.com)\//i;
-const hasCover = a => COVER_RE.test((a.Cover || "").trim());
-const bigCover = url => url.replace(/\/ab67616d00001e02/, "/ab67616d0000b273").replace(/_(5|16)\.jpg$/, "_10.jpg");
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Placeholders shimmer until each cover has loaded, then the cover fades in.
-function markLoaded(root, sel) {
-  root.querySelectorAll(sel).forEach(box => {
-    const img = box.querySelector("img");
-    const done = () => box.classList.add("loaded");
-    if (!img || (img.complete && img.naturalWidth)) done();
-    else { img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true }); }
-  });
-}
-function skeletonWall(n = 10) {
-  return Array.from({ length: n }, () => `<figure class="tile skel-tile" aria-hidden="true"><div class="skel art"></div><div class="skel line"></div><div class="skel line short"></div></figure>`).join("");
-}
-
-// Each tile's tint comes from its own cover. Worked out once per cover and remembered in this browser.
-let TINTS = {};
-try { TINTS = JSON.parse(localStorage.getItem("aotw-tints") || "{}"); } catch {}
-let tintSaveTimer = null, tintQueue = [], tintBusy = 0;
-function tintStyle(hsl) {
-  if (!hsl) return "";
-  const [h, s0] = hsl, s = Math.min(.7, Math.max(.25, s0)), H = Math.round(h);
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  const pc = v => Math.round(v * 100) + "%";
-  return dark
-    ? `--tint:hsl(${H} ${pc(s * .55)} 15%);--tint-ink:hsl(${H} ${pc(s)} 80%);--tint-meta:hsl(${H} ${pc(s * .35)} 64%);--disc-label:hsl(${H} ${pc(s)} 52%)`
-    : `--tint:hsl(${H} ${pc(s * .7)} 93%);--tint-ink:hsl(${H} ${pc(s)} 26%);--tint-meta:hsl(${H} ${pc(s * .3)} 38%);--disc-label:hsl(${H} ${pc(s)} 50%)`;
-}
-function paintTints() {
-  document.querySelectorAll("#wall .tile[data-cover]").forEach(t => {
-    const url = t.dataset.cover;
-    if (url in TINTS) { const st = tintStyle(TINTS[url]); if (st) t.setAttribute("style", st); else t.removeAttribute("style"); }
-    else if (!tintQueue.includes(url)) tintQueue.push(url);
-  });
-  pumpTints();
-}
-function pumpTints() {
-  while (tintBusy < 4 && tintQueue.length) {
-    const url = tintQueue.shift(); tintBusy++;
-    const img = new Image(); img.crossOrigin = "anonymous";
-    const finish = hsl => {
-      TINTS[url] = hsl; tintBusy--;
-      const st = tintStyle(hsl);
-      document.querySelectorAll(`#wall .tile[data-cover="${CSS.escape(url)}"]`).forEach(t => st ? t.setAttribute("style", st) : t.removeAttribute("style"));
-      clearTimeout(tintSaveTimer);
-      tintSaveTimer = setTimeout(() => { try { localStorage.setItem("aotw-tints", JSON.stringify(TINTS)); } catch {} }, 800);
-      pumpTints();
-    };
-    img.onload = () => { let hsl = null; try { hsl = dominantColor(img); } catch {} finish(hsl); };
-    img.onerror = () => { tintBusy--; pumpTints(); };   // not saved, so it's tried again next visit
-    img.src = url.replace(/\/ab67616d00001e02/, "/ab67616d00004851");
+// Re-read the latest picks, apply a change, save; retry if another device saved in between.
+async function updatePicks(change, message) {
+  needToken();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await loadPicks();
+    if (await savePicks(change([...picked]), message)) return;
   }
-}
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (UI.tint) paintTints(); });
-
-// Covers glide from their old spot to their new one when the wall is filtered or re-sorted.
-function flipFirst() {
-  if (!UI.shuffle || reducedMotion()) return null;
-  const tiles = $("wall").querySelectorAll(".tile[data-n]");
-  if (!tiles.length || tiles.length > 160) return null;
-  const m = new Map();
-  tiles.forEach(t => m.set(t.dataset.n, t.getBoundingClientRect()));
-  return m;
-}
-function flipPlay(before) {
-  if (!before) return;
-  const tiles = [...$("wall").querySelectorAll(".tile[data-n]")];
-  if (tiles.length > 160) return;
-  tiles.forEach((t, i) => {
-    const old = before.get(t.dataset.n), now = t.getBoundingClientRect();
-    if (old) {
-      const dx = old.left - now.left, dy = old.top - now.top;
-      if (Math.abs(dx) + Math.abs(dy) < 2) return;
-      if (Math.abs(dy) > innerHeight * 1.5) return;          // far off screen: just appear
-      t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
-        { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
-    } else {
-      t.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }],
-        { duration: 300, delay: Math.min(i, 12) * 18, easing: "ease-out", fill: "backwards" });
-    }
-  });
+  throw new Error('The list kept changing. Try again.');
 }
 
-// ---------- liner notes (cover flips over) ----------
-function linerFlip(a, art, id, href) {
-  const where = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Bandcamp" : "Spotify";
-  const yrLen = [a.Year, a.Runtime ? `${a.Runtime} min` : ""].filter(Boolean).join(" · ");
-  const genre = (a.Genre || "").split(";").map(g => g.trim()).filter(Boolean).join(", ");
-  const added = fmtDate(a.Added);
-  const name = esc(a["Album Name"]);
-  return `<div class="tile-flip"><div class="flip-inner">
-      <div class="flip-front">${art}<button type="button" class="tile-info" aria-label="Liner notes for ${name}" aria-expanded="false" title="Liner notes">i</button></div>
-      <div class="tile-back" inert>
-        <button type="button" class="back-close" aria-label="Flip ${name} back over" title="Flip back">✕</button>
-        <div class="back-title">${name}</div>
-        <div class="back-artist">${esc(a.Artist)}</div>
-        <div class="back-facts">
-          ${yrLen ? `<div>${esc(yrLen)}</div>` : ""}
-          ${genre ? `<div class="opt"><span>Genre</span> ${esc(genre)}</div>` : ""}
-          <div><span>Picked by</span> <button type="button" class="who" data-member="${esc(a["Band Member"])}">${esc(a["Band Member"])}</button></div>
-          ${added ? `<div class="opt"><span>Added</span> ${esc(added)}</div>` : ""}
-        </div>
-        <div class="back-links">
-          ${id ? `<button type="button" class="back-play" data-id="${esc(id)}" data-title="${name}">▶ Play</button>` : ""}
-          <a href="${href}" target="_blank" rel="noopener">${where} ↗</a>
-          <a class="artist-link" href="${esc(artistUrl(a))}" target="_blank" rel="noopener">Artist ↗</a>
-        </div>
-      </div></div></div>`;
-}
-function setFlipped(tile, on) {
-  if (!tile) return;
-  tile.classList.toggle("flipped", on);
-  const back = tile.querySelector(".tile-back"), front = tile.querySelector(".flip-front");
-  if (back) back.inert = !on;
-  if (front) front.inert = on;
-  tile.querySelector(".tile-info")?.setAttribute("aria-expanded", String(on));
-  if (on) back?.querySelector(".back-close")?.focus({ preventScroll: true });
-  else tile.querySelector(".tile-info")?.focus({ preventScroll: true });
-}
-function unflipAll(except) {
-  document.querySelectorAll("#wall .tile.flipped").forEach(t => { if (t !== except) setFlipped(t, false); });
-}
-$("wall").addEventListener("click", e => {
-  const info = e.target.closest(".tile-info");
-  if (info) { const t = info.closest(".tile"); unflipAll(t); setFlipped(t, true); return; }
-  const back = e.target.closest(".tile-back");
-  if (!back) return;
-  const t = back.closest(".tile");
-  const play = e.target.closest(".back-play");
-  if (play) { if (play.dataset.id === nowPlaying) closePlayer(); else playAlbum(play.dataset.id, play.dataset.title); return; }
-  const who = e.target.closest("button.who");
-  if (who) { showMember(who.dataset.member); return; }
-  if (e.target.closest("a")) return;              // links open as normal
-  setFlipped(t, false);                           // tap anywhere else on the back (or ✕) flips it back
-});
-document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector("#wall .tile.flipped")) unflipAll(); });
-
-// ---------- hero ----------
-function renderHero(a) {
-  const h = $("hero");
-  if (!UI.hero || !a) { h.hidden = true; return; }
-  const cover = hasCover(a) ? bigCover(a.Cover.trim()) : "";
-  const id = embedId(a), href = spotifyUrl(a);
-  const where = BANDCAMP_RE.test((a.Spotify || "").trim()) ? "Bandcamp" : "Spotify";
-  const bits = [a.Year, a.Runtime ? `${a.Runtime} min` : ""].filter(Boolean).join(" · ");
-  h.innerHTML = `
-    <div class="hero-art">
-      <span class="disc" aria-hidden="true"></span>
-      <a class="sleeve-cover" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open ${esc(a["Album Name"])} on ${where}">
-        ${cover ? `<img src="${esc(cover)}" alt="">` : "♪"}</a>
-    </div>
-    <div class="hero-txt">
-      <div class="hero-eyebrow">This week</div>
-      <a class="hero-title" href="${esc(href)}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
-      <a class="hero-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener">${esc(a.Artist)}</a>
-      <div class="hero-meta">Picked by <button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks">${esc(a["Band Member"])}</button>${bits ? " · " + esc(bits) : ""}</div>
-      <p class="hero-bio" id="hero-bio" hidden></p>
-      <div class="hero-actions">
-        ${id ? `<button type="button" class="hero-play" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}">▶ Play</button>` : ""}
-        <a class="hero-play${id ? " secondary" : ""}" href="${esc(href)}" target="_blank" rel="noopener">Open in ${where} ↗</a>
-      </div>
-    </div>`;
-  markLoaded(h, ".sleeve-cover");
-  h.hidden = false;
-  if (UI.wiki) showWiki(a.Artist);
-}
-
-// ---------- Wikipedia: a one-line summary of this week's artist ----------
-// Asks Wikipedia for the artist and only accepts a page whose name matches and that's about a musician or band.
-// English Wikipedia first, then Japanese. Results (and misses) are remembered in this browser for a week.
-const WIKI_MUSIC = {
-  en: /\b(band|musician|singer|rapper|songwriter|composer|guitarist|drummer|bassist|pianist|saxophonist|trumpeter|keyboardist|vocalist|dj|disc jockey|record producer|producer|duo|trio|group|ensemble|orchestra|collective|artist|multi-instrumentalist|hip hop|rock|jazz|pop|electronic music|metal|punk)\b/i,
-  ja: /(バンド|歌手|ミュージシャン|作曲家|作詞家|ギタリスト|ドラマー|ベーシスト|ピアニスト|キーボーディスト|ボーカリスト|音楽家|音楽グループ|ユニット|ラッパー|DJ|プロデューサー|シンガーソングライター)/,
-};
-const wikiNorm = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  .replace(/\s*\([^)]*\)\s*$/, "").replace(/^the\s+/, "").replace(/&/g, "and").replace(/[^\p{L}\p{N}]+/gu, "");
-async function wikiLookup(artist, lang) {
-  const q = new URLSearchParams({ action: "query", format: "json", origin: "*", redirects: "1", generator: "search",
-    gsrsearch: artist, gsrlimit: "6", prop: "description|extracts|pageprops", exintro: "1", explaintext: "1",
-    exsentences: "2", exlimit: "6", ppprop: "disambiguation" });
-  const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?${q}`);
-  if (!r.ok) throw new Error("wiki " + r.status);
-  const pages = Object.values((await r.json())?.query?.pages || {}).sort((x, y) => (x.index || 0) - (y.index || 0));
-  const want = wikiNorm(artist);
-  for (const p of pages) {
-    if (p.pageprops && "disambiguation" in p.pageprops) continue;
-    if (wikiNorm(p.title) !== want) continue;
-    const about = `${p.description || ""} ${p.extract || ""}`;
-    if (!WIKI_MUSIC[lang].test(about)) continue;
-    let text = (p.extract || p.description || "").replace(/\s*\([^()]*\)/g, "").replace(/\s+/g, " ").trim();
-    const first = lang === "ja" ? text.split("。")[0] + "。" : (text.match(/^.+?[.!?](\s|$)/) || [text])[0].trim();
-    text = first.length > 240 ? first.slice(0, 237).replace(/\s+\S*$/, "") + "…" : first;
-    return { url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`, text, lang };
-  }
-  return null;
-}
-let wikiAsk = 0;
-async function showWiki(artist) {
-  const ask = ++wikiAsk, key = wikiNorm(artist);
-  let cache = {};
-  try { cache = JSON.parse(localStorage.getItem("aotw-wiki") || "{}"); } catch {}
-  let hit = cache[key];
-  const fresh = hit && Date.now() - hit.t < (hit.url ? 7 : 1) * 864e5;
-  if (!fresh) {
-    hit = null;
+// Reads bands.csv from the repo itself, so changes show up right away.
+// Falls back to the copy served by GitHub Pages if the API can't be reached.
+async function loadBandsText() {
+  if (repo()) {
     try {
-      hit = (await wikiLookup(artist, "en")) || (await wikiLookup(artist, "ja"));
-      cache[key] = { ...(hit || {}), t: Date.now() };
-      try { localStorage.setItem("aotw-wiki", JSON.stringify(cache)); } catch {}
-    } catch { return; }                      // offline or Wikipedia unreachable: just leave it out
-  }
-  if (ask !== wikiAsk || !hit || !hit.url) return;
-  const bio = $("hero-bio");
-  if (!bio) return;
-  const ja = hit.lang === "ja";
-  bio.innerHTML = `${hit.text ? `<span${ja ? ' lang="ja"' : ""}>${esc(hit.text)}</span> ` : ""}` +
-    `<a class="hero-bio-src" href="${esc(hit.url)}" target="_blank" rel="noopener">From ${ja ? "Japanese " : ""}Wikipedia ↗</a>`;
-  bio.hidden = false;
-}
-$("hero").addEventListener("click", e => {
-  const p = e.target.closest(".hero-play[data-id]");
-  if (p) { playAlbum(p.dataset.id, p.dataset.title); return; }
-  const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member);
-});
-
-
-function renderTable() {
-  const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
-  let list = albums.filter(a => (!m || a["Band Member"] === m) && matchesCat(a) &&
-    (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
-  list.sort((a, b) => {
-    const x = a[sortKey] ?? "", y = b[sortKey] ?? "";
-    if (x === "" && y !== "") return 1;           // albums without a date/year always go last
-    if (y === "" && x !== "") return -1;
-    if (x === y) return (b["#"] - a["#"]);       // ties: newest pick first
-    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base", numeric: true })) * sortDir;
-  });
-  $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
-  $("cat-pill").hidden = !catFilter;
-  $("cat-pill").textContent = catFilter ? `${catFilter.label} ✕` : "";
-  renderWall(list);
-}
-
-
-function renderAll(full = true) {
-  const c = counts();
-  if (full) {
-    renderTiles(c);
-    const names = c.map(x => x[0]).sort((a, b) => a.localeCompare(b));
-    const sel = $("member-filter"), cur = sel.value;
-    sel.innerHTML = `<option value="">All members</option>` + names.map(n => `<option>${esc(n)}</option>`).join("");
-    sel.value = cur;
-    // the add/edit form only suggests current members
-    $("members").innerHTML = names.filter(n => !isFormer(n)).map(n => `<option value="${esc(n)}">`).join("");
-  }
-  renderChart(c);
-  renderMemberStats();
-  renderTable();
-}
-
-$("search").addEventListener("input", renderTable);
-$("cats").addEventListener("click", e => {
-  const b = e.target.closest("[data-kind]");
-  if (!b || b.disabled) return;
-  const same = catFilter && catFilter.kind === b.dataset.kind && catFilter.value === b.dataset.v;
-  catFilter = same ? null : { kind: b.dataset.kind, value: b.dataset.v, label: b.dataset.label };
-  renderCategories(); renderTable();
-});
-$("cat-pill").addEventListener("click", () => { catFilter = null; renderCategories(); renderTable(); });
-document.querySelectorAll("#cats [role=tab]").forEach(b => {
-  b.addEventListener("click", () => showCat(b.dataset.cat, true));
-  b.addEventListener("keydown", e => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const tabs = [...document.querySelectorAll("#cats [role=tab]")];
-    const i = (tabs.indexOf(b) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    showCat(tabs[i].dataset.cat, true); tabs[i].focus();
-  });
-});
-$("sort").value = `${sortKey}:${sortDir}`;
-if (!$("sort").value) { sortKey = "#"; sortDir = -1; $("sort").value = "#:-1"; }
-$("sort").addEventListener("change", () => {
-  const [k, d] = $("sort").value.split(":"); sortKey = k; sortDir = +d;
-  try { localStorage.setItem("aotw-sort", $("sort").value); } catch {}
-  renderTable();
-});
-
-function closeMenus(except) {
-  document.querySelectorAll(".tile-menu:not([hidden])").forEach(m => {
-    if (m === except) return;
-    m.hidden = true;
-    const t = m.closest(".tile"); t.classList.remove("menu-open");
-    t.querySelector(".tile-edit").setAttribute("aria-expanded", "false");
-    const del = m.querySelector(".menu-del"); del.classList.remove("armed"); del.textContent = "🗑 Delete"; del.disabled = false;
-  });
-}
-$("wall").addEventListener("click", e => {
-  const pencil = e.target.closest("button.tile-edit");
-  if (pencil) {
-    const menu = pencil.parentElement.querySelector(".tile-menu");
-    closeMenus(menu);
-    menu.hidden = !menu.hidden;
-    pencil.setAttribute("aria-expanded", String(!menu.hidden));
-    pencil.closest(".tile").classList.toggle("menu-open", !menu.hidden);
-    if (!menu.hidden) {
-      // Keep the menu on screen: open it to the right if there isn't room on the left.
-      menu.classList.remove("flip");
-      if (menu.getBoundingClientRect().left < 8) menu.classList.add("flip");
-      menu.querySelector("button").focus();
-    }
-    return;
-  }
-  const ed = e.target.closest("button.menu-edit");
-  if (ed) { closeMenus(); const a = albums.find(x => String(x["#"]) === ed.dataset.n); if (a) openEditDialog(a); return; }
-  const del = e.target.closest("button.menu-del");
-  if (del) { onDelete(del); return; }
-  const b = e.target.closest("button.play");
-  if (!b) return;
-  if (b.classList.contains("now")) closePlayer(); else playAlbum(b.dataset.id, b.dataset.title);
-});
-document.addEventListener("click", e => { if (!e.target.closest(".tile-tools")) closeMenus(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenus(); });
-$("member-filter").addEventListener("change", () => renderAll(false));
-
-// ---- Saving albums -------------------------------------------------------
-// With a token: the page commits the new row to albums.csv directly (no issue, no title).
-// Without one: it falls back to opening the pre-filled "Add an album" issue form.
-const TOKEN_KEY = "aotw-github-token";
-const store = {
-  get() { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } },
-  set(v) { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} },
-};
-let savedNote = "";
-
-let toastTimer;
-function toast(html, ms = 4000) {
-  const t = $("toast"); t.innerHTML = html; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
-}
-function note(html, cls = "") { $("form-note").className = "form-note " + cls; $("form-note").innerHTML = html; }
-
-function refreshConnectUI() {
-  const has = !!store.get();
-  // Only browsers with a connected GitHub token see the add button (the pencils follow canEdit()).
-  // Visitors get a read-only page. To connect a new device, open the page with #connect on the end.
-  $("add-open").hidden = !has;
-  $("picker-link").hidden = !has;   // Band Picker is just for you
-  $("connect-link").hidden = has;   // lets you connect from the home-screen app, which has no address bar
-  $("connect-summary").textContent = has ? "✓ Connected to GitHub — albums save instantly" : "Connect GitHub to add albums with one click";
-  $("token-forget").hidden = !has;
-  $("token").value = "";
-  if (!savedNote) note(has ? "" : "Not connected: clicking Add opens a pre-filled GitHub issue instead. Press Create there and it's saved within a minute.");
-}
-$("token-help-toggle").addEventListener("click", e => { e.preventDefault(); $("token-help").hidden = !$("token-help").hidden; });
-$("token-save").addEventListener("click", async () => {
-  const t = $("token").value.trim();
-  if (!t) return;
-  const btn = $("token-save"); btn.disabled = true;
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}`, { headers: ghHeaders(t) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 401 ? "That token isn't valid." : `GitHub can't find ${REPO} with that token — check its repository access.`);
-    if (j.permissions && !j.permissions.push) throw new Error("That token can read the repo but not edit it — set Contents to Read and write.");
-    store.set(t); savedNote = ""; $("connect").open = false; refreshConnectUI(); renderTable();
-    note("Connected. New albums now save straight to the list.", "ok");
-  } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
-  btn.disabled = false;
-});
-$("token-forget").addEventListener("click", () => { store.set(""); savedNote = ""; refreshConnectUI(); renderTable(); });
-
-function ghHeaders(token) {
-  return { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-}
-const b64decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
-const b64encode = s => { let bin = ""; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
-const cleanSpotify = v => {
-  v = (v || "").trim();
-  if (!v) return "";
-  if (!/^https:\/\/(open\.spotify\.com|spotify\.link)\//.test(v) && !BANDCAMP_RE.test(v))
-    throw new Error("That link doesn't look right — use a Spotify album link (https://open.spotify.com/album/…) or a Bandcamp album link (https://artist.bandcamp.com/album/…).");
-  return v.split("?")[0];
-};
-const csvField = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-
-async function commitAlbum(token, entry) {
-  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
-    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect below." : `Couldn't read albums.csv from GitHub (${get.status}).`);
-    const file = await get.json();
-    const text = b64decode(file.content);
-    const rows = parseCSV(text);
-
-    // Reuse an existing member's spelling; refuse duplicates.
-    const known = rows.map(r => r["Band Member"]).find(n => n.toLowerCase() === entry.member.toLowerCase());
-    entry.member = known || entry.member.charAt(0).toUpperCase() + entry.member.slice(1);
-    const dup = rows.find(r => r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
-    if (dup) return { duplicate: dup, rows };
-
-    const header = csvHeader(text);
-    rows.push({ Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
-                Year: entry.year || "", Added: entry.added || todayISO(), Genre: entry.genre || "" });
-    const updated = toCSV(header, rows);
-    const put = await fetch(url, {
-      method: "PUT", headers: ghHeaders(token),
-      body: JSON.stringify({ message: `Add album: ${entry.artist} – ${entry.album} (${entry.member})`, content: b64encode(updated), sha: file.sha }),
-    });
-    if (put.ok) return { rows: parseCSV(updated), newMember: !known };
-    if (put.status === 409 && attempt === 0) continue; // someone else saved at the same moment; retry once
-    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo — set Contents to Read and write." : `GitHub didn't accept the change (${put.status}).`);
-  }
-}
-
-// ---- Deleting albums (only when connected) --------------------------------
-function canEdit() { return !!(REPO && store.get()); }
-const toCSV = (cols, rows) => [cols.join(","), ...rows.map(r => cols.map(c => csvField(r[c] || "")).join(","))].join("\n") + "\n";
-
-async function removeAlbum(token, target) {
-  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
-    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
-    const file = await get.json();
-    const text = b64decode(file.content);
-    const header = csvHeader(text);
-    const rows = parseCSV(text);
-    // Match on content, not position, in case the file changed since the page loaded.
-    const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
-    const idx = rows.findIndex(same);
-    if (idx < 0) return { rows, missing: true };
-    rows.splice(idx, 1);
-    const updated = toCSV(header, rows);
-    const put = await fetch(url, {
-      method: "PUT", headers: ghHeaders(token),
-      body: JSON.stringify({ message: `Remove album: ${target.Artist} – ${target["Album Name"]}`, content: b64encode(updated), sha: file.sha }),
-    });
-    if (put.ok) return { rows: parseCSV(updated) };
-    if (put.status === 409 && attempt === 0) continue;
-    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo." : `GitHub didn't accept the change (${put.status}).`);
-  }
-}
-
-async function updateAlbum(token, target, entry) {
-  const url = `https://api.github.com/repos/${REPO}/contents/albums.csv`;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const get = await fetch(url + "?t=" + Date.now(), { headers: ghHeaders(token), cache: "no-store" });
-    if (!get.ok) throw new Error(get.status === 401 ? "Your GitHub token has expired or was revoked — reconnect under + Add album." : `Couldn't read albums.csv from GitHub (${get.status}).`);
-    const file = await get.json();
-    const text = b64decode(file.content);
-    const header = csvHeader(text);
-    const rows = parseCSV(text);
-    const same = r => ["Artist", "Album Name", "Band Member"].every(k => (r[k] || "") === (target[k] || ""));
-    const idx = rows.findIndex(same);
-    if (idx < 0) throw new Error("That album changed or was removed since the page loaded — refresh and try again.");
-
-    const known = rows.map(r => r["Band Member"]).find(n => n.toLowerCase() === entry.member.toLowerCase());
-    entry.member = known || entry.member.charAt(0).toUpperCase() + entry.member.slice(1);
-    const dup = rows.find((r, i) => i !== idx && r.Artist.toLowerCase() === entry.artist.toLowerCase() && r["Album Name"].toLowerCase() === entry.album.toLowerCase());
-    if (dup) return { duplicate: dup, rows };
-
-    const row = rows[idx];
-    const linkChanged = (row.Spotify || "") !== entry.spotify;
-    const yearTyped = entry.year !== (target.Year || "");
-    const genreTyped = entry.genre !== (row.Genre || "");
-    Object.assign(row, { Artist: entry.artist, "Album Name": entry.album, "Band Member": entry.member, Spotify: entry.spotify,
-                         Year: entry.year, Added: entry.added, Genre: entry.genre });
-    if ((yearTyped || genreTyped) && row["Details From"] === "musicbrainz") row["Details From"] = "manual";   // your edits win
-    if (linkChanged) {                       // new link: cover, runtime (and year, unless typed) are refetched
-      row.Cover = ""; row.Runtime = ""; row["Artist Link"] = "";
-      row["Details From"] = ""; row["MB Checked"] = "";
-      if (!yearTyped) row.Year = "";
-      if (!genreTyped) row.Genre = "";
-    }
-    const updated = toCSV(header, rows);
-    if (updated === text) return { rows, unchanged: true };
-    const put = await fetch(url, {
-      method: "PUT", headers: ghHeaders(token),
-      body: JSON.stringify({ message: `Edit album: ${entry.artist} – ${entry.album}`, content: b64encode(updated), sha: file.sha }),
-    });
-    if (put.ok) return { rows: parseCSV(updated), linkChanged };
-    if (put.status === 409 && attempt === 0) continue;
-    throw new Error(put.status === 403 || put.status === 404 ? "Your token can't edit this repo." : `GitHub didn't accept the change (${put.status}).`);
-  }
-}
-
-// The pop-up works in two modes: adding a new album, or editing an existing one.
-let editing = null;
-function openAddDialog() {
-  editing = null;
-  $("add-title").textContent = "Add an album";
-  $("add-form").reset();
-  $("f-added").value = todayISO();
-  $("f-genre").value = "";
-  $("add-form").querySelector("button[type=submit]").textContent = "Add";
-  $("connect").hidden = false;
-  savedNote = ""; refreshConnectUI();
-  $("add-dialog").showModal(); $("f-artist").focus();
-}
-function openEditDialog(a) {
-  editing = { Artist: a.Artist, "Album Name": a["Album Name"], "Band Member": a["Band Member"], Spotify: a.Spotify || "", Year: a.Year || "" };
-  $("add-title").textContent = "Edit album";
-  $("f-artist").value = a.Artist; $("f-album").value = a["Album Name"];
-  $("f-member").value = a["Band Member"]; $("f-spotify").value = a.Spotify || "";
-  $("f-year").value = a.Year || ""; $("f-added").value = a.Added || "";
-  $("f-genre").value = a.Genre || "";
-  $("add-form").querySelector("button[type=submit]").textContent = "Save";
-  $("connect").hidden = true;
-  note("");
-  $("add-dialog").showModal(); $("f-artist").focus();
-}
-
-let armTimer;
-async function onDelete(btn) {
-  if (!btn.classList.contains("armed")) {
-    btn.classList.add("armed"); btn.textContent = "Click again to delete";
-    clearTimeout(armTimer);
-    armTimer = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "🗑 Delete"; }, 4000);
-    return;
-  }
-  clearTimeout(armTimer);
-  const a = albums.find(x => String(x["#"]) === btn.dataset.n);
-  if (!a) return;
-  btn.disabled = true; btn.textContent = "Deleting…";
-  try {
-    const res = await removeAlbum(store.get(), a);
-    closeMenus();
-    albums = res.rows; renderAll();
-    toast(res.missing ? `<b>${esc(a["Album Name"])}</b> was already gone — list refreshed.`
-                      : `Deleted <b>${esc(a["Album Name"])}</b> by ${esc(a.Artist)}`);
-  } catch (err) {
-    btn.disabled = false; btn.classList.remove("armed"); btn.textContent = "🗑 Delete";
-    toast(`<span style="color:#ff8a8a">${esc(err.message)}</span>`);
-  }
-}
-
-$("add-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const entry = { artist: $("f-artist").value.trim(), album: $("f-album").value.trim(), member: $("f-member").value.trim(), spotify: "" };
-  try { entry.spotify = cleanSpotify($("f-spotify").value); } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); return; }
-  entry.year = $("f-year").value.trim();
-  entry.added = $("f-added").value || "";
-  entry.genre = $("f-genre").value.split(/[;,]/).map(g => g.trim()).filter(Boolean).slice(0, 3).join("; ");
-  if (entry.year && !/^(19|20)\d{2}$/.test(entry.year)) { note(`<span class="error">Release year should be four digits, like 1972.</span>`); return; }
-  const existing = counts().map(x => x[0]).find(n => n.toLowerCase() === entry.member.toLowerCase());
-  if (existing) entry.member = existing;
-  if (!REPO) { note(`<span class="error">Couldn't tell which GitHub repo this is. Set REPO_OVERRIDE near the bottom of index.html.</span>`); return; }
-
-  const token = store.get();
-  if (editing) {
-    const btn = e.target.querySelector("button[type=submit]");
-    btn.disabled = true; btn.textContent = "Saving…";
-    try {
-      const res = await updateAlbum(token, editing, entry);
-      albums = res.rows; renderAll();
-      if (res.duplicate) {
-        note(`<b>${esc(entry.album)}</b> by ${esc(entry.artist)} is already on the list (suggested by ${esc(res.duplicate["Band Member"])}).`);
-      } else {
-        $("add-dialog").close();
-        toast(res.unchanged ? "No changes to save."
-          : `Updated <b>${esc(entry.album)}</b> by ${esc(entry.artist)}${res.linkChanged && entry.spotify ? " — new cover in about a minute" : ""}`);
-      }
-    } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
-    btn.disabled = false; btn.textContent = "Save";
-    return;
-  }
-  if (!token) {
-    const params = new URLSearchParams({ template: "add-album.yml", title: `${entry.artist} – ${entry.album}`, artist: entry.artist, album: entry.album, member: entry.member, spotify: entry.spotify });
-    window.open(`https://github.com/${REPO}/issues/new?${params}`, "_blank", "noopener");
-    e.target.reset();
-    $("add-dialog").close();
-    return;
-  }
-
-  const btn = e.target.querySelector("button[type=submit]");
-  btn.disabled = true; btn.textContent = "Saving…";
-  try {
-    const res = await commitAlbum(token, entry);
-    albums = res.rows; renderAll();
-    if (res.duplicate) {
-      note(`<b>${esc(entry.album)}</b> by ${esc(entry.artist)} is already on the list (suggested by ${esc(res.duplicate["Band Member"])}).`);
-    } else {
-      savedNote = `Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)}, suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}. That's album #${albums.length}.`;
-      e.target.reset();
-      savedNote = "";
-      $("add-dialog").close();
-      toast(`Saved <b>${esc(entry.album)}</b> by ${esc(entry.artist)} — suggested by ${esc(entry.member)}${res.newMember ? " (new band member!)" : ""}`);
-    }
-  } catch (err) { note(`<span class="error">${esc(err.message)}</span>`); }
-  btn.disabled = false; btn.textContent = "Add";
-});
-
-if (UI.skeleton) $("wall").innerHTML = skeletonWall();
-refreshConnectUI();
-$("player-close").addEventListener("click", closePlayer);
-
-// The two buttons beside "All albums" open a panel each; only one is open at a time.
-// Closing a panel also clears its filter, so the wall goes back to every album.
-const PANELS = { members: ["charts", "stats-toggle"], cats: ["cats", "cats-toggle"] };
-function clearPanelFilter(name) {
-  if (name === "members" && $("member-filter").value) { $("member-filter").value = ""; return true; }
-  if (name === "cats" && catFilter) { catFilter = null; return true; }
-  return false;
-}
-function setPanel(name, remember = true) {
-  let cleared = false;
-  for (const [k, [panel, btn]] of Object.entries(PANELS)) {
-    const open = k === name;
-    if (!open && !$(panel).hidden) cleared = clearPanelFilter(k) || cleared;
-    $(panel).hidden = !open;
-    $(btn).setAttribute("aria-expanded", String(open));
-  }
-  if (remember) try { localStorage.setItem("aotw-panel", name || ""); } catch {}
-  if (cleared) { renderCategories(); renderAll(false); }
-}
-$("stats-toggle").addEventListener("click", () => setPanel($("charts").hidden ? "members" : null));
-$("cats-toggle").addEventListener("click", () => setPanel($("cats").hidden ? "cats" : null));
-try { const p = localStorage.getItem("aotw-panel"); if (p === "members" || p === "cats") setPanel(p, false); } catch {}
-
-// "Install app" button (Chrome, Edge, Android). On iPhone/iPad: Share → Add to Home Screen.
-let installPrompt = null;
-const ua = navigator.userAgent;
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isMacSafari = !isIOS && /Macintosh/.test(ua) && /Version\/\d+.*Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
-const isStandalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-// Apps like Instagram, Facebook, Messenger, Gmail, Slack open links in their own browser, which can't install anything.
-const inAppBrowser = isIOS && /FBAN|FBAV|FB_IAB|Instagram|Messenger|LinkedInApp|Snapchat|Line\/|GSA\/|Twitter|Slack|Discord|wv\)/.test(ua);
-const iosBrowser = /CriOS/.test(ua) ? "Chrome" : /FxiOS/.test(ua) ? "Firefox" : /EdgiOS/.test(ua) ? "Edge" : /OPiOS|OPT\//.test(ua) ? "Opera" : "Safari";
-const ICON = {
-  share: `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg></span>`,
-  add: `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg></span>`,
-  more: `<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></span>`,
-};
-
-function installGuide() {
-  if (inAppBrowser) return {
-    steps: [
-      `Tap <b>Copy page link</b> below.`,
-      `Open <b>Safari</b> and paste the link into the address bar.`,
-      `Tap <b>Install app</b> again there to finish.`,
-    ],
-    note: "You're viewing this inside another app's browser, which can't add apps to your home screen.",
-    copy: true,
-  };
-  if (isIOS && iosBrowser === "Safari") return {
-    steps: [
-      `Tap the ${ICON.share} <b>Share</b> button in Safari's toolbar. On newer iPhones it may be under ${ICON.more} first.`,
-      `Scroll down and tap ${ICON.add} <b>Add to Home Screen</b>. If you don't see it, tap <b>View More</b>.`,
-      `Leave <b>Open as Web App</b> on, then tap <b>Add</b>.`,
-    ],
-    note: "The AOTW icon lands on your home screen and opens full screen, without Safari's bars.",
-  };
-  if (isIOS) return {
-    steps: [
-      `Tap the ${ICON.share} <b>Share</b> button in ${iosBrowser} (next to the address bar, or in the ${ICON.more} menu).`,
-      `Tap ${ICON.add} <b>Add to Home Screen</b>.`,
-      `Tap <b>Add</b>.`,
-    ],
-    note: `If ${iosBrowser} doesn't offer Add to Home Screen, open this page in Safari and tap Install app there.`,
-    copy: true,
-  };
-  if (isMacSafari) return {
-    steps: [
-      `In the menu bar, click <b>File</b>.`,
-      `Choose <b>Add to Dock…</b>`,
-      `Click <b>Add</b>. AOTW appears in your Dock and Applications folder.`,
-    ],
-    note: "",
-  };
-  return {
-    steps: [
-      `Open your browser's menu (${ICON.more} or ⋮).`,
-      `Choose <b>Install app</b>, <b>Add to Home screen</b>, or <b>Install Album of the Week</b>.`,
-    ],
-    note: "",
-  };
-}
-
-function openInstallGuide() {
-  const g = installGuide();
-  $("install-steps").innerHTML = g.steps.map(t => `<li><span>${t}</span></li>`).join("");
-  $("install-note").textContent = g.note || "";
-  $("install-copy").hidden = !g.copy;
-  $("install-copy").textContent = "Copy page link";
-  $("install-dialog").showModal();
-}
-$("install-close").addEventListener("click", () => $("install-dialog").close());
-$("install-dialog").addEventListener("click", e => { if (e.target === $("install-dialog")) $("install-dialog").close(); });
-$("install-copy").addEventListener("click", async () => {
-  const url = location.origin + location.pathname;
-  try { await navigator.clipboard.writeText(url); $("install-copy").textContent = "Copied ✓ — now paste it in Safari"; }
-  catch { prompt("Copy this link:", url); }
-});
-
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; $("install-btn").hidden = false; });
-window.addEventListener("appinstalled", () => { installPrompt = null; $("install-btn").hidden = true; toast("Installed — find Album of the Week with your apps."); });
-// iPhone, iPad and Mac Safari never fire beforeinstallprompt, so show the button and walk through it instead.
-if ((isIOS || isMacSafari) && !isStandalone()) $("install-btn").hidden = false;
-$("install-btn").addEventListener("click", async () => {
-  if (!installPrompt) { openInstallGuide(); return; }
-  installPrompt.prompt();
-  const choice = await installPrompt.userChoice.catch(() => null);
-  installPrompt = null;
-  if (choice && choice.outcome === "accepted") $("install-btn").hidden = true;
-});
-// Clicking a band member's name (latest pick line or under a cover) shows their stats and picks.
-function showMember(name) {
-  $("member-filter").value = name;
-  setPanel("members");
-  renderAll(false);
-  document.querySelector(".list-head").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-$("now-pick").addEventListener("click", e => { const w = e.target.closest("button.who"); if (w) showMember(w.dataset.member); });
-$("wall").addEventListener("click", e => { const w = e.target.closest(".tile-meta button.who"); if (w) showMember(w.dataset.member); });
-$("add-open").addEventListener("click", openAddDialog);
-// Secret door: frulming.github.io/aotw/#connect opens the token box on a device that isn't connected yet.
-function openConnectFromHash() {
-  // From Band Picker: #add?artist=…&album=… opens the add form already filled in.
-  if (location.hash.startsWith("#add?")) {
-    const q = new URLSearchParams(location.hash.slice(5));
-    history.replaceState(null, "", location.pathname + location.search);
-    if (!store.get()) { location.hash = "#connect"; return; }
-    openAddDialog();
-    $("f-artist").value = q.get("artist") || "";
-    $("f-album").value = q.get("album") || "";
-    setTimeout(() => $(q.get("album") ? "f-member" : "f-album").focus(), 50);
-    return;
-  }
-  if (location.hash !== "#connect") return;
-  history.replaceState(null, "", location.pathname + location.search);
-  openConnect();
-}
-function openConnect() {
-  openAddDialog();
-  $("connect").open = true;
-  setTimeout(() => { $("token").focus(); $("connect").scrollIntoView({ block: "nearest" }); }, 50);
-}
-$("connect-link").addEventListener("click", openConnect);
-window.addEventListener("hashchange", openConnectFromHash);
-openConnectFromHash();
-$("add-close").addEventListener("click", () => $("add-dialog").close());
-$("add-cancel").addEventListener("click", () => $("add-dialog").close());
-$("add-dialog").addEventListener("click", e => { if (e.target === $("add-dialog")) $("add-dialog").close(); });
-
-async function loadAlbums() {
-  const token = store.get();
-  if (token && REPO) {
-    // Read the live file from GitHub so a refresh right after adding is never stale.
-    try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/contents/albums.csv?t=${Date.now()}`, { headers: ghHeaders(token), cache: "no-store" });
-      if (r.ok) return b64decode((await r.json()).content);
+      const r = await gh(`${BANDS_FILE}?t=${Date.now()}`);
+      if (r.ok) { const d = await r.json(); bandsSha = d.sha; return b64decode(d.content); }
     } catch {}
   }
-  const r = await fetch("albums.csv", { cache: "no-store" });
-  if (!r.ok) throw new Error(r.status);
+  const r = await fetch(BANDS_FILE + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('Couldn\'t load bands.csv.');
   return r.text();
 }
-// Show the "Madame du AOTW" playlist link once the sync has created it.
-fetch("playlist.json", { cache: "no-store" })
-  .then(r => r.ok ? r.json() : null)
-  .then(pl => {
-    if (!pl || !/^https:\/\/open\.spotify\.com\/playlist\//.test(pl.url || "")) return;
-    $("playlist-link").href = pl.url;
-    if (pl.name) $("playlist-name").textContent = pl.name;
-    $("playlist-link").hidden = false;
-  })
-  .catch(() => {});
 
-loadAlbums()
-  .then(t => { albums = parseCSV(t); renderAll(); })
-  .catch(() => {
-    $("wall").innerHTML = `<p class="error">Couldn't load albums.csv. If you opened this file directly from your computer, view it on GitHub Pages instead (or run a local server).</p>`;
+function csvCell(s) { return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+// Column C "Starred" = yes for artists Karl is saving for his own album pick.
+function toCSV(list) { return 'Artist,Album,Starred\n' + list.map(e => csvCell(e.band) + ',' + csvCell(e.album || '') + ',' + (e.starred ? 'yes' : '')).join('\n') + '\n'; }
+
+// Re-read the latest bands.csv, apply a change to its entries, save; retry on conflicts.
+async function updateBands(change, message) {
+  needToken();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    bandsSha = null;
+    const text = await loadBandsText();
+    if (!bandsSha) throw new Error('Couldn\'t read bands.csv from GitHub. Check the repository in Settings.');
+    const out = toCSV(change(parseCSV(text)));
+    const r = await gh(BANDS_FILE, { method: 'PUT',
+      body: JSON.stringify({ message, content: b64encode(out), sha: bandsSha }) });
+    if (r.status === 409 || r.status === 422) continue;
+    if (r.status === 401 || r.status === 403) throw new Error(REFUSED);
+    if (!r.ok) throw new Error(`Couldn't save to GitHub (${r.status}).`);
+    bandsSha = (await r.json()).content.sha;
+    allBands = parseCSV(out);
+    return;
+  }
+  throw new Error('The list kept changing. Try again.');
+}
+
+// ---------- entries ----------
+function keyOf(band, album) { return album ? `${band} — ${album}` : band; }
+function mk(band, album, starred) { return { band, album: album || '', key: keyOf(band, album), starred: !!starred }; }
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// Splits one CSV line into cells, handling "quoted, values".
+function splitCSVLine(line) {
+  const cells = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { cells.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cells.push(cur);
+  return cells.map(s => s.trim());
+}
+
+// Column A = band/artist, column B = album (optional). Each row is one pick.
+function parseCSV(text) {
+  const seen = new Set(), entries = [];
+  text.replace(/^﻿/, '').split(/\r?\n/).forEach((line, i) => {
+    const [band = '', album = '', star = ''] = splitCSVLine(line);
+    if (!band) return;
+    if (i === 0 && /^(bands?|artists?|names?|bands?\s*\/\s*artists?)$/i.test(band)) return;
+    const e = mk(band, album, /^(yes|y|true|1|★|x)$/i.test(star));
+    if (seen.has(e.key)) return;
+    seen.add(e.key);
+    entries.push(e);
   });
+  return entries;
+}
+
+async function addBand(band, album) {
+  const key = keyOf(band, album);
+  await updateBands(list => {
+    if (list.some(e => same(e.key, key))) throw new Error(`"${key}" is already on the list.`);
+    return [...list, mk(band, album)];
+  }, `Add ${key}`);
+  return key;
+}
+
+async function editEntry(oldKey, band, album) {
+  const newKey = keyOf(band, album);
+  await updateBands(list => {
+    const i = list.findIndex(e => e.key === oldKey);
+    if (i < 0) throw new Error(`"${oldKey}" isn't on the list anymore.`);
+    if (list.some((e, j) => j !== i && same(e.key, newKey))) throw new Error(`"${newKey}" is already on the list.`);
+    const next = [...list]; next[i] = mk(band, album, list[i].starred); return next;
+  }, `Edit ${oldKey} → ${newKey}`);
+  // Keep a picked entry picked under its new name.
+  if (newKey !== oldKey) {
+    await loadPicks();
+    if (picked.includes(oldKey))
+      await updatePicks(l => l.map(x => x === oldKey ? newKey : x), `Rename pick ${oldKey} → ${newKey}`);
+  }
+  if (current && current.key === oldKey) showMessage('Tap SPIN to start');
+  return newKey;
+}
+
+async function deleteEntry(key) {
+  await updateBands(list => {
+    if (!list.some(e => e.key === key)) throw new Error(`"${key}" isn't on the list anymore.`);
+    return list.filter(e => e.key !== key);
+  }, `Remove ${key}`);
+  await loadPicks();
+  if (picked.includes(key)) await updatePicks(l => l.filter(x => x !== key), `Remove pick ${key}`);
+  if (current && current.key === key) showMessage('Tap SPIN to start');
+}
+
+async function setStar(key, on) {
+  await updateBands(list => {
+    if (!list.some(e => e.key === key)) throw new Error(`"${key}" isn't on the list anymore.`);
+    return list.map(e => e.key === key ? { ...e, starred: on } : e);
+  }, `${on ? 'Star' : 'Unstar'} ${key}`);
+  if (current && current.key === key) current = allBands.find(e => e.key === key) || current;
+}
+// Make a starred artist this week's album: take it off the wheel, unstar it, and open the album form filled in.
+async function makeAotw(entry) {
+  const ok = await run(async () => {
+    await updatePicks(l => l.includes(entry.key) ? l : [...l, entry.key], `Picked ${entry.key}`);
+    if (entry.starred) await setStar(entry.key, false);
+  }, '✓ Taken off the wheel. Opening the album form…');
+  if (ok) location.href = `../#add?${new URLSearchParams({ artist: entry.band, album: entry.album || '' })}`;
+}
+
+function remaining() { const p = new Set(picked); return allBands.filter(e => !p.has(e.key)); }
+
+// ---------- album art background ----------
+// Looks up cover art with Apple's free iTunes Search API (no account or key needed).
+const artCache = new Map();
+let artToken = 0;
+
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cb = 'bpArt' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    const done = () => { clearTimeout(timer); delete window[cb]; s.remove(); };
+    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, 6000);
+    window[cb] = data => { done(); resolve(data); };
+    s.onerror = () => { done(); reject(new Error('failed')); };
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/&/g, 'and').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
+function sameArtist(found, wanted) {
+  const n = norm(found), b = norm(wanted);
+  if (!n || !b) return false;
+  if (n === b) return true;
+  return b.length >= 5 && n.length >= 5 && (n.includes(b) || b.includes(n));
+}
+
+// Each source returns { img, url, source } or null; failures are noted for the status line.
+let artProblems = [];
+
+async function itunesArt(entry) {
+  const term = encodeURIComponent(entry.album ? `${entry.band} ${entry.album}` : entry.band);
+  const url = `https://itunes.apple.com/search?term=${term}&media=music&entity=album&limit=25&country=US`;
+  let d = null;
+  try {                                    // first try a normal request…
+    const r = await fetch(url, { cache: 'no-store' });
+    if (r.ok) d = await r.json();
+  } catch {}
+  if (!d) {                                // …then the script-tag method
+    try { d = await jsonp(url); } catch { artProblems.push('Apple unreachable'); return null; }
+  }
+  const mine = (d.results || []).filter(r => r.artworkUrl100 && sameArtist(r.artistName, entry.band));
+  const albums = mine.filter(r => (r.trackCount || 0) >= 6);   // prefer full albums over singles
+  const a = norm(entry.album);
+  const hit = (a && mine.find(r => norm(r.collectionName).includes(a) || a.includes(norm(r.collectionName))))
+           || albums[0] || mine[0];
+  if (!hit) { artProblems.push('no Apple match'); return null; }
+  return { img: hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/1200x1200bb.'), url: hit.collectionViewUrl, source: 'Apple Music' };
+}
+
+async function deezerArt(entry) {
+  const a = norm(entry.album);
+  const matchAlbum = (list, title) => a && list.find(r => norm(title(r)).includes(a) || a.includes(norm(title(r))));
+  const toArt = r => ({ img: r.cover_xl || r.cover_big, url: r.link, source: 'Deezer' });
+  try {
+    // 1) Search albums by name.
+    const q = encodeURIComponent(entry.album ? `${entry.band} ${entry.album}` : entry.band);
+    const d = await jsonp(`https://api.deezer.com/search/album?q=${q}&limit=50&output=jsonp`);
+    const mine = (d.data || []).filter(r => (r.cover_xl || r.cover_big) && sameArtist(r.artist && r.artist.name, entry.band));
+    const hit = matchAlbum(mine, r => r.title) || (!a && (mine.find(r => (r.nb_tracks || 0) >= 6) || mine[0]));
+    if (hit) return toArt(hit);
+
+    // 2) Find the artist, then pick from their own album list.
+    const ad = await jsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(entry.band)}&limit=10&output=jsonp`);
+    const artist = (ad.data || []).find(r => sameArtist(r.name, entry.band));
+    if (!artist) { artProblems.push('artist not on Deezer'); return null; }
+    const al = await jsonp(`https://api.deezer.com/artist/${artist.id}/albums?limit=100&output=jsonp`);
+    const albums = (al.data || []).filter(r => r.cover_xl || r.cover_big);
+    if (!albums.length) { artProblems.push('no Deezer albums'); return null; }
+    const full = albums.filter(r => r.record_type === 'album');
+    const pick = matchAlbum(albums, r => r.title)
+              || (full.length ? full : albums).slice().sort((x, y) => (y.fans || 0) - (x.fans || 0))[0];
+    return toArt(pick);
+  } catch { artProblems.push('Deezer unreachable'); return null; }
+}
+
+function findArt(entry) {
+  if (artCache.has(entry.key)) return artCache.get(entry.key);
+  const job = (async () => {
+    artProblems = [];
+    // Ask both at once so a slow or blocked source doesn't hold things up; prefer Apple's match.
+    const apple = itunesArt(entry).catch(() => null), deezer = deezerArt(entry).catch(() => null);
+    const art = (await apple) || (await deezer);
+    if (!art && artProblems.some(p => p.includes('unreachable'))) artCache.delete(entry.key);  // retry next time
+    return art;
+  })();
+  artCache.set(entry.key, job);
+  return job;
+}
+
+function preload(src) {
+  return new Promise(res => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = src; });
+}
+
+// Starts the lookup early (during the spin) so the cover is ready when the wheel stops.
+function prefetchArt(entry) { findArt(entry).then(a => a && preload(a.img)); }
+
+async function showArt(entry) {
+  const mine = ++artToken;
+  const art = await findArt(entry);
+  if (mine !== artToken) return;
+  if (!art) {
+    if (!$('status').classList.contains('err')) setStatus(`No cover found (${artProblems.join(', ') || 'no match'}).`);
+    return;
+  }
+  if (!(await preload(art.img))) { if (!$('status').classList.contains('err')) setStatus('Found a cover but it wouldn\'t load.'); return; }
+  if (mine !== artToken) return;
+  $('bg').style.backgroundImage = `linear-gradient(rgba(17,20,24,.45), rgba(17,20,24,.7)), url("${art.img}")`;
+  $('bg').classList.add('on');
+  document.body.classList.add('has-art');
+  $('cover').src = art.img;
+  $('cover').alt = `Album cover: ${entry.key}`;
+  if (art.url) { $('coverLink').href = art.url; } else { $('coverLink').removeAttribute('href'); }
+  $('pickWrap').classList.add('has-cover');
+  requestAnimationFrame(() => requestAnimationFrame(() => $('cover').classList.add('shown')));
+  $('coverLink').title = `Open in ${art.source}`;
+  if (art.url) { $('artLink').href = art.url; $('artLink').textContent = `Open in ${art.source} ↗`; $('artLink').classList.remove('hidden'); }
+}
+
+function clearArt() {
+  artToken++;
+  $('bg').classList.remove('on');
+  document.body.classList.remove('has-art');
+  $('artLink').classList.add('hidden');
+  $('cover').classList.remove('shown');
+  $('pickWrap').classList.remove('has-cover');
+}
+
+// ---------- prize wheel ----------
+const TAU = Math.PI * 2;
+const canvas = $('wheelCanvas');
+let wheelEntries = [];  // slices currently drawn, clockwise from the top
+let wheelAngle = 0;     // current rotation in radians
+let spinning = false;
+
+function fitText(ctx, text, max) {
+  if (ctx.measureText(text).width <= max) return text;
+  let lo = 0, hi = text.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; ctx.measureText(text.slice(0, m) + '…').width <= max ? lo = m : hi = m - 1; }
+  return text.slice(0, lo).trimEnd() + '…';
+}
+
+function drawWheel() {
+  const size = canvas.clientWidth;
+  if (!size) return;
+  const dpr = window.devicePixelRatio || 1, px = Math.round(size * dpr);
+  if (canvas.width !== px) canvas.width = canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+
+  const c = size / 2, R = c - 7, n = wheelEntries.length, hubR = R * 0.27;
+  ctx.beginPath(); ctx.arc(c, c, c, 0, TAU); ctx.fillStyle = '#2e3192'; ctx.fill();   // rim
+  if (!n) {
+    ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.fillStyle = '#2a2f38'; ctx.fill();
+    return;
+  }
+  const seg = TAU / n;
+  const fs = Math.max(7, Math.min(15, seg * R * 0.6 * 0.8));
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.rotate(wheelAngle);
+  ctx.font = `600 ${fs}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) {
+    const a0 = -Math.PI / 2 + i * seg;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a0 + seg); ctx.closePath();
+    ctx.fillStyle = `hsl(${(i * 360 / n + 8) % 360}, 72%, 63%)`;
+    ctx.fill();
+    if (n > 1) { ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.save();
+    ctx.rotate(a0 + seg / 2);
+    ctx.fillStyle = '#15171c';
+    const e = wheelEntries[i];
+    ctx.fillText(fitText(ctx, e.album ? `${e.band} – ${e.album}` : e.band, R - hubR - 20), R - 10, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// The slice under the top pointer for a given rotation.
+function sliceAt(angle, n) { return Math.floor((((-angle) % TAU) + TAU) % TAU / (TAU / n)); }
+
+function spinAndPick() {
+  if (spinning || busy) return;
+  const left = remaining();
+  if (!left.length) return;
+  wheelEntries = left;
+  const pool = left.length > 1 && current ? left.filter(e => e.key !== current.key) : left;
+  const win = pool[Math.floor(Math.random() * pool.length)];
+  const n = left.length, seg = TAU / n, w = left.indexOf(win);
+  // Land somewhere inside the winning slice, not always dead center.
+  const target = -(w + 0.5) * seg + (Math.random() - 0.5) * seg * 0.7;
+  const start = wheelAngle;
+  const end = start + TAU * 5 + ((((target - start) % TAU) + TAU) % TAU);
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dur = reduced ? 0 : 4500;
+
+  spinning = true;
+  $('aotwLink').classList.add('hidden');
+  $('hub').disabled = $('yesBtn').disabled = $('starBtn').disabled = true;
+  showMessage('…');
+  clearArt();
+  prefetchArt(win);
+  setStatus('');
+  const t0 = performance.now();
+  const frame = t => {
+    const p = dur ? Math.min(1, (t - t0) / dur) : 1;
+    wheelAngle = start + (end - start) * (1 - Math.pow(1 - p, 4));   // ease out
+    drawWheel();
+    if (p < 1) return requestAnimationFrame(frame);
+    wheelAngle = end % TAU;
+    spinning = false;
+    $('hub').disabled = $('yesBtn').disabled = $('starBtn').disabled = false;
+    showPick(win);
+    showArt(win);
+    render();
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI ----------
+function setStatus(msg, isErr) {
+  $('status').textContent = msg || '';
+  $('status').classList.toggle('err', !!isErr);
+}
+function setBusy(b) {
+  busy = b;
+  ['yesBtn', 'starBtn', 'resetBtn', 'refreshBtn', 'saveAdd', 'hub'].forEach(id => $(id).disabled = b);
+  document.querySelectorAll('#entries button, #starredList button').forEach(btn => btn.disabled = b);
+}
+
+function render() {
+  const left = remaining();
+  $('count').textContent = `${left.length} of ${allBands.length} remaining`;
+  $('pickedCount').textContent = picked.length;
+  $('pickedList').innerHTML = '';
+  picked.forEach(name => {
+    const li = document.createElement('li');
+    li.textContent = name;
+    const undo = document.createElement('button');
+    undo.className = 'ghost';
+    undo.textContent = 'Put back';
+    undo.onclick = () => run(() => updatePicks(l => l.filter(x => x !== name), `Put back ${name}`), `Put ${name} back on the list`);
+    li.appendChild(undo);
+    $('pickedList').appendChild(li);
+  });
+  if (!spinning) {
+    wheelEntries = left;
+    drawWheel();
+    $('hub').disabled = busy || left.length === 0;
+  }
+  if (left.length === 0 && allBands.length && !current) showMessage('Every band has been picked! 🎉');
+  renderStarred();
+  syncStarBtn();
+  renderBrowse();
+}
+
+function starToggle(e) {
+  const b = document.createElement('button');
+  b.className = 'star-toggle' + (e.starred ? ' on' : '');
+  b.textContent = e.starred ? '★' : '☆';
+  b.title = e.starred ? 'Unstar' : 'Star for my pick';
+  b.setAttribute('aria-label', `${e.starred ? 'Unstar' : 'Star'} ${e.key}`);
+  b.setAttribute('aria-pressed', String(e.starred));
+  b.disabled = busy;
+  b.onclick = () => run(() => setStar(e.key, !e.starred), e.starred ? `Unstarred ${e.key}` : `★ Starred ${e.key}`);
+  return b;
+}
+function renderStarred() {
+  const p = new Set(picked);
+  const list = allBands.filter(e => e.starred && !p.has(e.key))
+    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+  $('starred').classList.toggle('hidden', !list.length || !token());
+  $('starredCount').textContent = `(${list.length})`;
+  const ul = $('starredList'); ul.innerHTML = '';
+  list.forEach(e => {
+    const li = document.createElement('li'); li.className = 'entry';
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = e.band;
+    if (e.album) { const em = document.createElement('em'); em.textContent = e.album; name.appendChild(em); }
+    const go = document.createElement('button'); go.className = 'make-aotw'; go.textContent = 'Make it AOTW →';
+    go.disabled = busy; go.onclick = () => makeAotw(e);
+    li.append(starToggle(e), name, go);
+    ul.appendChild(li);
+  });
+}
+function syncStarBtn() {
+  const b = $('starBtn');
+  const e = current && allBands.find(x => x.key === current.key);
+  const on = !!(e && e.starred);
+  b.textContent = on ? '★ Starred' : '☆ Star for my pick';
+  b.setAttribute('aria-pressed', String(on));
+}
+
+function showMessage(msg) {
+  current = null;
+  $('pick').textContent = msg;
+  $('pick').classList.add('empty');
+  $('choiceRow').classList.add('hidden');
+  $('spinHint').classList.add('hidden');
+}
+
+function showPick(entry) {
+  current = entry;
+  $('pick').innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.textContent = entry.band;
+  if (entry.album) {
+    const al = document.createElement('div');
+    al.className = 'album';
+    al.textContent = entry.album;
+    wrap.appendChild(al);
+  }
+  $('pick').appendChild(wrap);
+  $('pick').classList.remove('empty');
+  $('choiceRow').classList.remove('hidden');
+  $('spinHint').classList.remove('hidden');
+  syncStarBtn();
+}
+
+async function run(task, doneMsg) {
+  setBusy(true); setStatus('Saving…');
+  try { await task(); setStatus(doneMsg); return true; }
+  catch (e) { setStatus(e.message, true); return false; }
+  finally { setBusy(false); render(); }
+}
+
+async function acceptPick() {
+  if (!current) return;
+  const name = current.key;
+  const ok = await run(() => updatePicks(l => l.includes(name) ? l : [...l, name], `Picked ${name}`),
+                       '✓ Saved to the shared list');
+  if (ok) {
+    const e = current;
+    showMessage(`✓ ${name} — removed from the list`); render();
+    const q = new URLSearchParams({ artist: e.band, album: e.album || '' });
+    $('aotwLink').href = `../#add?${q}`;
+    $('aotwLink').classList.remove('hidden');
+  }
+}
+
+async function refresh(quiet) {
+  if (spinning) return;
+  if (!quiet) setStatus('Refreshing…');
+  try {
+    const [csv] = await Promise.all([loadBandsText(), loadPicks()]);
+    allBands = parseCSV(csv);
+    setStatus(quiet ? '' : 'Up to date');
+  } catch (e) { setStatus(e.message, true); }
+  render();
+}
+
+// ---------- browse, edit, delete ----------
+let editingKey = null;
+
+function renderBrowse() {
+  if ($('browse').classList.contains('hidden')) return;
+  const q = $('searchInput').value.trim().toLowerCase();
+  const p = new Set(picked);
+  const list = allBands
+    .filter(e => !q || e.key.toLowerCase().includes(q))
+    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }));
+  $('browseCount').textContent = q ? `· ${list.length} of ${allBands.length}` : `· ${allBands.length}`;
+  const ul = $('entries');
+  ul.innerHTML = '';
+  if (!list.length) {
+    const li = document.createElement('li');
+    li.className = 'entry';
+    li.textContent = q ? 'No matches.' : 'The list is empty.';
+    ul.appendChild(li);
+  }
+  list.forEach(e => {
+    const li = document.createElement('li');
+    li.className = 'entry';
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; b.disabled = busy; return b; };
+
+    if (editingKey === e.key) {
+      li.classList.add('editing');
+      const bandIn = document.createElement('input'); bandIn.value = e.band; bandIn.placeholder = 'Artist / Band';
+      const albumIn = document.createElement('input'); albumIn.value = e.album; albumIn.placeholder = 'Album (optional)';
+      const save = async () => {
+        const band = bandIn.value.trim(), album = albumIn.value.trim();
+        if (!band) { setStatus('The artist name can\'t be empty.', true); return bandIn.focus(); }
+        if (band === e.band && album === e.album) { editingKey = null; return renderBrowse(); }
+        let newKey;
+        const ok = await run(async () => { newKey = await editEntry(e.key, band, album); }, '');
+        if (ok) { editingKey = null; setStatus(`✓ Updated to ${newKey}`); render(); }
+      };
+      [bandIn, albumIn].forEach(inp => inp.onkeydown = ev => { if (ev.key === 'Enter') save(); if (ev.key === 'Escape') { editingKey = null; renderBrowse(); } });
+      li.append(bandIn, albumIn,
+        btn('Save', 'primary', save),
+        btn('Cancel', 'ghost', () => { editingKey = null; renderBrowse(); }));
+      ul.appendChild(li);
+      setTimeout(() => bandIn.focus(), 0);
+      return;
+    }
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = e.band;
+    if (e.album) { const em = document.createElement('em'); em.textContent = e.album; name.appendChild(em); }
+    li.append(starToggle(e), name);
+    if (p.has(e.key)) { const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = 'picked'; li.appendChild(chip); }
+    li.appendChild(btn('Edit', 'ghost', () => { editingKey = e.key; renderBrowse(); }));
+    const del = btn('Delete', 'ghost danger', () => {
+      if (!del.dataset.armed) {               // first tap asks for a second tap
+        del.dataset.armed = '1';
+        del.textContent = 'Tap again';
+        setTimeout(() => { delete del.dataset.armed; del.textContent = 'Delete'; }, 4000);
+        return;
+      }
+      run(() => deleteEntry(e.key), `✓ Removed ${e.key}`);
+    });
+    li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+
+// ---------- token reminder ----------
+function checkToken() {
+  const b = $('tokenBanner'), exp = getSetting('tokenExpires');
+  if (!token() || !exp) return b.classList.add('hidden');
+  const end = new Date(exp + 'T23:59:59');
+  const days = Math.ceil((end - Date.now()) / 864e5);
+  if (isNaN(days) || days > REMIND_DAYS) return b.classList.add('hidden');
+  b.classList.remove('hidden');
+  b.classList.toggle('expired', days <= 0);
+  $('tokenMsg').textContent = days <= 0
+    ? 'Your GitHub token has expired, so picks and edits can\'t be saved. Make a new token and paste it in Settings.'
+    : `Your GitHub token expires in ${days} day${days === 1 ? '' : 's'} (${end.toLocaleDateString()}). Make a new one and paste it in Settings before then.`;
+}
+
+function openSetup() {
+  $('repoInput').value = repo();
+  $('tokenInput').value = '';
+  $('tokenInput').placeholder = token() ? '(saved — leave blank to keep)' : 'github_pat_…';
+  $('tokenExpInput').value = getSetting('tokenExpires');
+  $('setup').classList.remove('hidden');
+  $('setup').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ---------- wiring ----------
+$('hub').onclick = spinAndPick;
+canvas.onclick = spinAndPick;
+$('yesBtn').onclick = acceptPick;
+$('starBtn').onclick = () => {
+  if (!current) return;
+  const e = allBands.find(x => x.key === current.key); if (!e) return;
+  run(() => setStar(e.key, !e.starred), e.starred ? `Unstarred ${e.key}` : `★ Starred ${e.key} for your pick`);
+};
+$('refreshBtn').onclick = () => refresh(false);
+
+$('addBtn').onclick = () => {
+  const f = $('addForm');
+  f.classList.toggle('hidden');
+  if (!f.classList.contains('hidden')) {
+    if (!token()) setStatus('Connect this device in Settings before adding.', true);
+    $('artistInput').focus();
+  }
+};
+$('cancelAdd').onclick = () => { $('addForm').classList.add('hidden'); $('artistInput').value = $('albumInput').value = ''; };
+$('saveAdd').onclick = async () => {
+  const band = $('artistInput').value.trim(), album = $('albumInput').value.trim();
+  if (!band) { setStatus('Enter an artist or band name.', true); $('artistInput').focus(); return; }
+  let key;
+  const ok = await run(async () => { key = await addBand(band, album); }, '');
+  if (ok) {
+    setStatus(`✓ Added ${key}`);
+    $('artistInput').value = $('albumInput').value = '';
+    $('addForm').classList.add('hidden');
+  }
+};
+['artistInput', 'albumInput'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('saveAdd').click(); }));
+
+$('browseBtn').onclick = () => {
+  const b = $('browse');
+  b.classList.toggle('hidden');
+  if (!b.classList.contains('hidden')) {
+    editingKey = null;
+    renderBrowse();
+    if (!token()) setStatus('View only. Connect this device in Settings to edit or delete.');
+    b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+};
+$('closeBrowse').onclick = () => { $('browse').classList.add('hidden'); editingKey = null; };
+$('searchInput').oninput = () => { editingKey = null; renderBrowse(); };
+
+$('settingsBtn').onclick = () => $('setup').classList.contains('hidden') ? openSetup() : $('setup').classList.add('hidden');
+$('bannerSettings').onclick = openSetup;
+$('resetBtn').onclick = () => {
+  if (!picked.length) return;
+  run(() => updatePicks(() => [], 'Reset all picks'), 'All picks reset on every device')
+    .then(ok => { if (ok) { showMessage('Tap SPIN to start'); clearArt(); } });
+};
+$('saveSetup').onclick = () => {
+  const newToken = $('tokenInput').value.trim();
+  const exp = $('tokenExpInput').value;
+  if (newToken) setToken(newToken);
+  // A new token with the old date left in place means the date is stale; clear it.
+  setSetting('tokenExpires', newToken && exp === getSetting('tokenExpires') ? '' : exp);
+  $('setup').classList.add('hidden');
+  checkToken();
+  refresh(false);
+};
+$('forgetSetup').onclick = () => { setToken(''); setSetting('tokenExpires', ''); checkToken(); openSetup(); setStatus('Token removed from this device'); };
+
+window.addEventListener('resize', () => { if (!spinning) drawWheel(); });
+// Pick up changes made on other devices when you come back to this tab.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token()) { checkToken(); refresh(true); } });
+
+// Private: without a token this device only sees a note pointing to Album of the Week.
+if (!token()) {
+  $('app').classList.add('hidden');
+  $('gate').classList.remove('hidden');
+} else {
+  drawWheel();
+  checkToken();
+  refresh(true);
+}
 </script>
 </body>
 </html>

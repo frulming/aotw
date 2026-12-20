@@ -38,6 +38,12 @@
   /* centered title + latest pick; the install button sits top-right */
   header { position: relative; justify-content: center; text-align: center; }
   header > div { max-width: 760px; }
+  .wall-more { display: flex; justify-content: center; margin-top: 20px; }
+  .wall-more[hidden] { display: none; }
+  .wall-more-btn { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px;
+    padding: 9px 20px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .wall-more-btn:hover { border-color: var(--text-2); filter: none; }
+  @media (max-width: 720px) { .wall-more-btn { min-height: 44px; width: 100%; } }
   .page-foot { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
   .connect-link { background: transparent; border: 1px solid var(--border); color: var(--text-2); font-weight: 500; font-size: 14px;
     padding: 8px 16px; border-radius: 999px; cursor: pointer; }
@@ -674,6 +680,9 @@
       </select>
     </div>
     <div class="wall" id="wall"><p class="count">Loading…</p></div>
+    <div class="wall-more" id="wall-more-wrap" hidden>
+      <button type="button" class="wall-more-btn" id="wall-more" aria-controls="wall" aria-expanded="false"></button>
+    </div>
   </section>
   <footer class="page-foot">
     <button type="button" class="connect-link" id="connect-link" hidden title="Connect your GitHub token on this device">🔑 Connect</button>
@@ -1479,8 +1488,24 @@ function renderTable() {
   $("list-count").textContent = list.length === albums.length ? `(${albums.length})` : `(${list.length} of ${albums.length})`;
   $("cat-pill").hidden = !catFilter;
   $("cat-pill").textContent = catFilter ? `${catFilter.label} ✕` : "";
-  renderWall(list);
+  // Collapsed wall: only the first few show until "Show all" is clicked. Any filter or search shows every match.
+  const filtered = !!(q || m || catFilter);
+  const limit = collapsedCount();
+  const collapse = !filtered && !wallExpanded && list.length > limit;
+  $("wall-more-wrap").hidden = filtered || list.length <= limit;
+  $("wall-more").textContent = wallExpanded ? "Show fewer ▴" : `Show all ${list.length} albums ▾`;
+  $("wall-more").setAttribute("aria-expanded", String(wallExpanded));
+  renderWall(collapse ? list.slice(0, limit) : list);
 }
+let wallExpanded = false;
+const collapsedCount = () => matchMedia("(max-width: 720px)").matches ? 6 : 5;   // phones: 3 even rows of 2
+$("wall-more").addEventListener("click", () => {
+  const wasExpanded = wallExpanded;
+  wallExpanded = !wallExpanded;
+  renderTable();
+  if (wasExpanded) $("wall").scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+});
+matchMedia("(max-width: 720px)").addEventListener("change", () => { if (albums.length) renderTable(); });
 
 
 function renderAll(full = true) {

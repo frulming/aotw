@@ -63,6 +63,8 @@ The page opens with a **This week** spot for the newest pick: a big cover with a
 - **🏷️ Categories** opens charts **by Decade, Genre and Length**. Click a bar to filter the covers.
 - **Closing a panel** clears its filter.
 - **Genres** come from Spotify, up to 3 per album. They're looked up once, alongside the year and runtime. You can type or change them in the edit pop-up.
+- **Collapsed wall:** only the 5 newest albums show (6 on phones) until you click **Show all**. Any filter or search shows every match.
+- **Sort by cover color:** pick **Cover color** in the sort menu to line the wall up as a rainbow.
 - **Adding albums:** click the vinyl record.
 - **Install app:** the button at the very bottom of the page adds AOTW to your home screen or Dock. On iPhone it shows the Share → Add to Home Screen steps.
 
@@ -78,6 +80,7 @@ Near the top of `index.html` there's a list called `UI`. Change any `true` to `f
 | `shuffle` | Covers glide to their new spots when you filter or sort |
 | `skeleton` | Shimmering placeholders while covers load |
 | `liner` | The ⓘ that flips covers to their liner notes (with it off, the member, year and length show under each cover again) |
+| `badges` | A round badge for each member, made from the decades of their picks, shown in their stats and next to "Picked by" |
 | `wiki` | A one-line artist summary in the "This week" spot, ending in a **From Wikipedia ↗** link. It only shows when Wikipedia has a page about that artist as a musician or band, using Japanese Wikipedia if there's no English page |
 
 To preview the page with all of them off, add `?classic` to the address: `…/aotw/?classic`.

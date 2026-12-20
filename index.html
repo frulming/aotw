@@ -514,7 +514,7 @@
   .ui-sleeve .tile-sleeve { position: relative; }
   .ui-sleeve .tile-sleeve .disc { position: absolute; top: 4%; left: 4%; width: 92%; z-index: 0;
     transition: transform .55s cubic-bezier(.2,.8,.2,1); }
-  .ui-sleeve .tile-sleeve .tile-art { z-index: 1; }
+  .ui-sleeve .tile-sleeve .tile-art { z-index: 1; background-color: var(--grid); }
   @media (hover: hover) {
     .ui-sleeve .tile:hover { z-index: 3; }
     .ui-sleeve .tile:hover .tile-sleeve .disc { transform: translateX(34%) rotate(160deg); }
@@ -558,6 +558,15 @@
     .tile-sleeve .disc { transition: none !important; }
     .ui-skeleton .skel, .ui-skeleton .tile-art:not(.loaded) { animation: none; }
   }
+
+  /* 9 · taste badges */
+  .badge { display: inline-block; border-radius: 50%; flex: none; vertical-align: middle; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--surface) 70%, transparent); }
+  .badge-sm { width: 14px; height: 14px; margin: -2px 5px 0 2px; }
+  .badge-lg { width: 46px; height: 46px; margin-right: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3);
+    -webkit-mask: radial-gradient(circle, transparent 0 22%, #000 23%); mask: radial-gradient(circle, transparent 0 22%, #000 23%); }
+  .mstats-head h3 { display: flex; align-items: center; }
+  .mstats-name { display: flex; flex-direction: column; line-height: 1.2; }
+  .mstats-name small { font-size: 12.5px; font-weight: 500; color: var(--text-2); margin-top: 2px; text-transform: capitalize; }
 
   /* 7 · liner notes: the cover flips over */
   .ui-liner .tile-flip { position: relative; z-index: 1; aspect-ratio: 1; perspective: 900px; }
@@ -677,6 +686,7 @@
         <option value="Album Name:1">Album A–Z</option>
         <option value="Year:-1">Newest release</option>
         <option value="Year:1">Oldest release</option>
+        <option value="color:1">Cover color</option>
       </select>
     </div>
     <div class="wall" id="wall"><p class="count">Loading…</p></div>
@@ -766,6 +776,7 @@ const UI = {
   shuffle:    true,   // covers glide to their new spots when you filter or sort
   skeleton:   true,   // shimmering placeholders while covers load
   liner:      true,   // ⓘ on each cover flips it over to its liner notes
+  badges:     true,   // a round badge for each member, drawn from the decades of their picks
   wiki:       true,   // short artist summary + Wikipedia button in the "This week" spot
 };
 if (CLASSIC) Object.keys(UI).forEach(k => UI[k] = false);
@@ -1079,12 +1090,12 @@ function renderMemberStats() {
   const picks = who ? "picks" : "albums";
   const avgYear = withYear.length ? Math.round(withYear.reduce((t, a) => t + yearOf(a), 0) / withYear.length) : null;
   const dec = new Map(); withYear.forEach(a => dec.set(decadeOf(a), (dec.get(decadeOf(a)) || 0) + 1));
-  const fav = [...dec.entries()].sort((a, b) => b[1] - a[1])[0];
+  const fav = [...dec.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0];   // ties: the more recent decade
   const t = (k, v, d = "") => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d" title="${esc(d)}">${esc(d)}</div>` : ""}</div>`;
   const dash = "—";
   box.innerHTML = `
     <div class="mstats-head">
-      <h3>${who ? esc(who) : "Everyone"}</h3>
+      <h3>${who && UI.badges ? (() => { const tt = tasteOf(who); return `${badgeHTML(who, "lg")}<span class="mstats-name">${esc(who)}${tt.label ? `<small>${esc(tt.label)}</small>` : ""}</span>`; })() : who ? esc(who) : "Everyone"}</h3>
       ${who ? `<button type="button" class="mstats-close" id="mstats-close">Show everyone ✕</button>` : ""}
     </div>
     <div class="mstats-grid">
@@ -1291,7 +1302,8 @@ function pumpTints() {
     const finish = hsl => {
       TINTS[url] = hsl; tintBusy--;
       const st = tintStyle(hsl);
-      document.querySelectorAll(`#wall .tile[data-cover="${CSS.escape(url)}"]`).forEach(t => st ? t.setAttribute("style", st) : t.removeAttribute("style"));
+      if (UI.tint) document.querySelectorAll(`#wall .tile[data-cover="${CSS.escape(url)}"]`).forEach(t => st ? t.setAttribute("style", st) : t.removeAttribute("style"));
+      if (sortKey === "color") { clearTimeout(colorResortTimer); colorResortTimer = setTimeout(renderTable, 350); }
       clearTimeout(tintSaveTimer);
       tintSaveTimer = setTimeout(() => { try { localStorage.setItem("aotw-tints", JSON.stringify(TINTS)); } catch {} }, 800);
       pumpTints();
@@ -1302,6 +1314,25 @@ function pumpTints() {
   }
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (UI.tint) paintTints(); });
+
+// Sort by cover color: a rainbow by hue, then black-and-white covers at the end from light to dark.
+// Colors not worked out yet go last and slot in as they arrive.
+function colorRank(a) {
+  const url = hasCover(a) ? a.Cover.trim() : "";
+  if (!url || !(url in TINTS)) return [3, 0, 0];
+  const c = TINTS[url];
+  if (!c || c[1] < .16) return [2, c ? -c[2] : 0, 0];      // greys
+  return [1, (c[0] + 345) % 360, -c[2]];                   // start the rainbow at red
+}
+function byColor(a, b) {
+  const x = colorRank(a), y = colorRank(b);
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || b["#"] - a["#"];
+}
+let colorResortTimer = null;
+function ensureAllTints() {
+  albums.forEach(a => { if (hasCover(a)) { const u = a.Cover.trim(); if (!(u in TINTS) && !tintQueue.includes(u)) tintQueue.push(u); } });
+  pumpTints();
+}
 
 // Covers glide from their old spot to their new one when the wall is filtered or re-sorted.
 function flipFirst() {
@@ -1347,7 +1378,7 @@ function linerFlip(a, art, id, href) {
         <div class="back-facts">
           ${yrLen ? `<div>${esc(yrLen)}</div>` : ""}
           ${genre ? `<div class="opt"><span>Genre</span> ${esc(genre)}</div>` : ""}
-          <div><span>Picked by</span> <button type="button" class="who" data-member="${esc(a["Band Member"])}">${esc(a["Band Member"])}</button></div>
+          <div><span>Picked by</span> ${badgeHTML(a["Band Member"])}<button type="button" class="who" data-member="${esc(a["Band Member"])}">${esc(a["Band Member"])}</button></div>
           ${added ? `<div class="opt"><span>Added</span> ${esc(added)}</div>` : ""}
         </div>
         <div class="back-links">
@@ -1385,6 +1416,35 @@ $("wall").addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && document.querySelector("#wall .tile.flipped")) unflipAll(); });
 
+// ---------- taste badges ----------
+// Each member's badge is a ring of their picks by decade, oldest to newest clockwise, so no two look alike.
+const DECADE_COLORS = { "1950": "#993556", "1960": "#D4537E", "1970": "#D85A30", "1980": "#EF9F27", "1990": "#97C459",
+  "2000": "#1D9E75", "2010": "#378ADD", "2020": "#7F77DD" };
+function tasteOf(member) {
+  const mine = albums.filter(a => a["Band Member"] === member);
+  const dec = new Map();
+  mine.forEach(a => { const d = decadeOf(a) || "?"; dec.set(d, (dec.get(d) || 0) + 1); });
+  const parts = [...dec.entries()].sort((x, y) => (x[0] === "?") - (y[0] === "?") || x[0].localeCompare(y[0]));
+  const total = mine.length || 1;
+  let at = 0;
+  const stops = parts.map(([d, n]) => {
+    const c = DECADE_COLORS[d] || "#888780", from = at; at += n / total * 100;
+    return `${c} ${from.toFixed(1)}% ${at.toFixed(1)}%`;
+  });
+  const genres = new Map();
+  mine.forEach(a => (a.Genre || "").split(";").map(g => g.trim().toLowerCase()).filter(Boolean).forEach(g => genres.set(g, (genres.get(g) || 0) + 1)));
+  const topGenre = [...genres.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || "";
+  const topDec = parts.filter(p => p[0] !== "?").sort((x, y) => y[1] - x[1] || y[0].localeCompare(x[0]))[0]?.[0] || "";
+  const label = [topGenre, topDec ? topDec + "s" : ""].filter(Boolean).join(" · ");
+  const breakdown = parts.map(([d, n]) => `${d === "?" ? "No year" : d + "s"}: ${n}`).join(", ");
+  return { gradient: stops.length ? `conic-gradient(${stops.join(", ")})` : "var(--grid)", label, breakdown };
+}
+function badgeHTML(member, size = "sm") {
+  if (!UI.badges || !member) return "";
+  const t = tasteOf(member);
+  return `<span class="badge badge-${size}" style="background:${t.gradient}" title="${esc(member)}’s picks by decade — ${esc(t.breakdown)}" aria-hidden="true"></span>`;
+}
+
 // ---------- hero ----------
 function renderHero(a) {
   const h = $("hero");
@@ -1403,7 +1463,7 @@ function renderHero(a) {
       <div class="hero-eyebrow">This week</div>
       <a class="hero-title" href="${esc(href)}" target="_blank" rel="noopener">${esc(a["Album Name"])}</a>
       <a class="hero-artist" href="${esc(artistUrl(a))}" target="_blank" rel="noopener">${esc(a.Artist)}</a>
-      <div class="hero-meta">Picked by <button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks">${esc(a["Band Member"])}</button>${bits ? " · " + esc(bits) : ""}</div>
+      <div class="hero-meta">Picked by ${badgeHTML(a["Band Member"])}<button type="button" class="who" data-member="${esc(a["Band Member"])}" title="Show ${esc(a["Band Member"])}’s picks">${esc(a["Band Member"])}</button>${bits ? " · " + esc(bits) : ""}</div>
       <p class="hero-bio" id="hero-bio" hidden></p>
       <div class="hero-actions">
         ${id ? `<button type="button" class="hero-play" data-id="${esc(id)}" data-title="${esc(a["Album Name"])}">▶ Play</button>` : ""}
@@ -1478,7 +1538,8 @@ function renderTable() {
   const q = $("search").value.trim().toLowerCase(), m = $("member-filter").value;
   let list = albums.filter(a => (!m || a["Band Member"] === m) && matchesCat(a) &&
     (!q || (a.Artist + " " + a["Album Name"]).toLowerCase().includes(q)));
-  list.sort((a, b) => {
+  if (sortKey === "color") { ensureAllTints(); list.sort(byColor); }
+  else list.sort((a, b) => {
     const x = a[sortKey] ?? "", y = b[sortKey] ?? "";
     if (x === "" && y !== "") return 1;           // albums without a date/year always go last
     if (y === "" && x !== "") return -1;
